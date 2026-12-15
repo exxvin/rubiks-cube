@@ -6,7 +6,44 @@
     <title>Rubik's Cube Learning App</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="layout">
+      <main id="app"></main>
+      <aside id="sidebar">
+        <section class="panel" id="scramble-panel">
+          <h2>Scramble</h2>
+          <div class="row">
+            <button id="btn-scramble" type="button">Scramble</button>
+            <button id="btn-reset" type="button" class="secondary">Reset cube</button>
+          </div>
+          <p class="label">Random-move scramble (20 moves, applied to a solved cube)</p>
+          <code id="scramble-text">none yet</code>
+        </section>
+
+        <section class="panel" id="trainer-panel">
+          <h2>Notation trainer</h2>
+          <div class="row">
+            <label for="drill-level" class="label">Moves</label>
+            <select id="drill-level">
+              <option value="basic">Faces (U D L R F B)</option>
+              <option value="advanced">+ slices and rotations</option>
+              <option value="all">+ wide turns (all)</option>
+            </select>
+          </div>
+          <button id="btn-drill-toggle" type="button">Start</button>
+          <div id="drill-target" class="target" aria-live="polite">&ndash;</div>
+          <p id="drill-desc" class="desc"></p>
+          <p id="drill-feedback" class="feedback" role="status"></p>
+          <dl class="stats">
+            <div><dt>Streak</dt><dd id="stat-streak">0</dd></div>
+            <div><dt>Best</dt><dd id="stat-best">0</dd></div>
+            <div><dt>Accuracy</dt><dd id="stat-accuracy">&ndash;</dd></div>
+            <div><dt>Tries</dt><dd id="stat-attempts">0</dd></div>
+          </dl>
+        </section>
+
+        <p class="tips">Drag to orbit, scroll to zoom. Space resets the camera, Backspace undoes. Hold Shift for a half turn.</p>
+      </aside>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

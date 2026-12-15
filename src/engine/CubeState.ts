@@ -40,9 +40,9 @@ export const SOLVED_FACELETS = [...FACE_LETTERS].map((c) => c.repeat(9)).join(''
 
 // ---------- geometry (used only to derive the move tables) ----------
 
-type Vec = [number, number, number];
+export type Vec3 = [number, number, number];
 
-function faceletGeometry(idx: number): { pos: Vec; n: Vec } {
+function faceletGeometry(idx: number): { pos: Vec3; n: Vec3 } {
   const f = Math.floor(idx / 9);
   const k = idx % 9;
   const r = Math.floor(k / 3);
@@ -60,47 +60,65 @@ function faceletGeometry(idx: number): { pos: Vec; n: Vec } {
 const GEOM = Array.from({ length: 54 }, (_, i) => faceletGeometry(i));
 const GEOM_INDEX = new Map<string, number>(GEOM.map((g, i) => [`${g.pos}|${g.n}`, i]));
 
-// 90-degree rotations (the direction of R, U and F turns, and their inverses)
-const rx = (v: Vec): Vec => [v[0], v[2], -v[1]];
-const rxi = (v: Vec): Vec => [v[0], -v[2], v[1]];
-const ry = (v: Vec): Vec => [-v[2], v[1], v[0]];
-const ryi = (v: Vec): Vec => [v[2], v[1], -v[0]];
-const rz = (v: Vec): Vec => [v[1], -v[0], v[2]];
-const rzi = (v: Vec): Vec => [-v[1], v[0], v[2]];
+// ---------- turn geometry: the single source of truth for the engine AND the renderer ----------
 
-interface Primitive {
-  rot: (v: Vec) => Vec;
-  inLayer: (p: Vec) => boolean;
+export type Axis = 'x' | 'y' | 'z';
+
+export interface TurnSpec {
+  axis: Axis;
+  /** Grid coordinates along `axis` of the layers that turn (e.g. [1] for R, [0, 1] for r, [-1, 0, 1] for x). */
+  layers: readonly number[];
+  /** Signed count of right-handed +90 degree turns about +axis (R = -1, R' = +1, R2 = -2). */
+  quarterTurns: number;
 }
-const all = () => true;
-const PRIMITIVES: Record<MoveBase, Primitive> = {
-  R: { rot: rx, inLayer: (p) => p[0] === 1 },
-  L: { rot: rxi, inLayer: (p) => p[0] === -1 },
-  M: { rot: rxi, inLayer: (p) => p[0] === 0 },
-  r: { rot: rx, inLayer: (p) => p[0] >= 0 },
-  l: { rot: rxi, inLayer: (p) => p[0] <= 0 },
-  x: { rot: rx, inLayer: all },
-  U: { rot: ry, inLayer: (p) => p[1] === 1 },
-  D: { rot: ryi, inLayer: (p) => p[1] === -1 },
-  E: { rot: ryi, inLayer: (p) => p[1] === 0 },
-  u: { rot: ry, inLayer: (p) => p[1] >= 0 },
-  d: { rot: ryi, inLayer: (p) => p[1] <= 0 },
-  y: { rot: ry, inLayer: all },
-  F: { rot: rz, inLayer: (p) => p[2] === 1 },
-  B: { rot: rzi, inLayer: (p) => p[2] === -1 },
-  S: { rot: rz, inLayer: (p) => p[2] === 0 },
-  f: { rot: rz, inLayer: (p) => p[2] >= 0 },
-  b: { rot: rzi, inLayer: (p) => p[2] <= 0 },
-  z: { rot: rz, inLayer: all },
+
+const ALL_LAYERS = [-1, 0, 1] as const;
+const BASE_TURNS: Record<MoveBase, { axis: Axis; layers: readonly number[]; quarters: 1 | -1 }> = {
+  R: { axis: 'x', layers: [1], quarters: -1 },
+  L: { axis: 'x', layers: [-1], quarters: 1 },
+  M: { axis: 'x', layers: [0], quarters: 1 },
+  r: { axis: 'x', layers: [0, 1], quarters: -1 },
+  l: { axis: 'x', layers: [-1, 0], quarters: 1 },
+  x: { axis: 'x', layers: ALL_LAYERS, quarters: -1 },
+  U: { axis: 'y', layers: [1], quarters: -1 },
+  D: { axis: 'y', layers: [-1], quarters: 1 },
+  E: { axis: 'y', layers: [0], quarters: 1 },
+  u: { axis: 'y', layers: [0, 1], quarters: -1 },
+  d: { axis: 'y', layers: [-1, 0], quarters: 1 },
+  y: { axis: 'y', layers: ALL_LAYERS, quarters: -1 },
+  F: { axis: 'z', layers: [1], quarters: -1 },
+  B: { axis: 'z', layers: [-1], quarters: 1 },
+  S: { axis: 'z', layers: [0], quarters: -1 },
+  f: { axis: 'z', layers: [0, 1], quarters: -1 },
+  b: { axis: 'z', layers: [-1, 0], quarters: 1 },
+  z: { axis: 'z', layers: ALL_LAYERS, quarters: -1 },
 };
 
+const AXIS_INDEX = { x: 0, y: 1, z: 2 } as const;
+
+export function getTurnSpec(move: Move): TurnSpec {
+  const b = BASE_TURNS[move.base];
+  return { axis: b.axis, layers: b.layers, quarterTurns: b.quarters * move.amount };
+}
+
+/** Rotates an integer grid vector by `quarterTurns` right-handed +90 degree turns about +axis. */
+export function rotateVec(v: Vec3, axis: Axis, quarterTurns: number): Vec3 {
+  let r: Vec3 = [v[0], v[1], v[2]];
+  const n = ((quarterTurns % 4) + 4) % 4;
+  for (let i = 0; i < n; i++) {
+    r = axis === 'x' ? [r[0], -r[2], r[1]] : axis === 'y' ? [r[2], r[1], -r[0]] : [-r[1], r[0], r[2]];
+  }
+  return [r[0] + 0, r[1] + 0, r[2] + 0]; // + 0 turns -0 into 0
+}
+
 function quarterTurnFacelets(base: MoveBase): string {
-  const { rot, inLayer } = PRIMITIVES[base];
+  const spec = BASE_TURNS[base];
+  const ai = AXIS_INDEX[spec.axis];
   const out = [...SOLVED_FACELETS];
   for (let i = 0; i < 54; i++) {
     const { pos, n } = GEOM[i];
-    if (!inLayer(pos)) continue;
-    const j = GEOM_INDEX.get(`${rot(pos)}|${rot(n)}`);
+    if (!spec.layers.includes(pos[ai])) continue;
+    const j = GEOM_INDEX.get(`${rotateVec(pos, spec.axis, spec.quarters)}|${rotateVec(n, spec.axis, spec.quarters)}`);
     if (j === undefined) throw new Error('geometry error');
     out[j] = SOLVED_FACELETS[i];
   }
@@ -196,6 +214,62 @@ function parity(p: number[]): number {
 }
 
 const sameArray = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+// ---------- cubie poses ----------
+
+export interface CubiePose {
+  /** Grid cell the cubie occupies in the solved cube (its identity). */
+  readonly home: Vec3;
+  /** Grid cell it occupies now. */
+  readonly position: Vec3;
+  /** Row-major 3x3 integer rotation matrix: home-frame vector -> world-frame vector. */
+  readonly rotation: readonly number[];
+}
+
+const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** Rotation R with R * homes[k] = curs[k] for an orthonormal triple, as a row-major matrix. */
+function matrixFromPairs(homes: Vec3[], curs: Vec3[]): number[] {
+  const m = new Array<number>(9).fill(0);
+  for (let k = 0; k < homes.length; k++) {
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) m[3 * r + c] += curs[k][r] * homes[k][c];
+  }
+  return m.map((v) => v + 0);
+}
+
+/** A centre only has one sticker, so any rotation taking its normal to the new normal will do. */
+function centerMatrix(h: Vec3, c: Vec3): number[] {
+  const d = dot(h, c);
+  let apply: (v: Vec3) => Vec3;
+  if (d === 1) {
+    apply = (v) => v;
+  } else if (d === 0) {
+    const a = cross(h, c); // 90 degrees about a: v -> a x v + a (a . v)
+    apply = (v) => {
+      const av = dot(a, v);
+      const axv = cross(a, v);
+      return [axv[0] + a[0] * av, axv[1] + a[1] * av, axv[2] + a[2] * av];
+    };
+  } else {
+    const p: Vec3 = h[0] === 0 ? [1, 0, 0] : [0, 1, 0]; // 180 degrees about p (perpendicular to h)
+    apply = (v) => {
+      const pv = dot(p, v);
+      return [2 * p[0] * pv - v[0], 2 * p[1] * pv - v[1], 2 * p[2] * pv - v[2]];
+    };
+  }
+  const m = new Array<number>(9).fill(0);
+  const basis: Vec3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  basis.forEach((e, col) => {
+    const out = apply(e);
+    for (let r = 0; r < 3; r++) m[3 * r + col] = out[r] + 0;
+  });
+  return m;
+}
 
 // ---------- CubeState ----------
 
@@ -304,6 +378,54 @@ export class CubeState {
     const c = new CubeState();
     c.assign(p);
     return c;
+  }
+
+  /**
+   * Where every one of the 26 cubies is and how it is turned, derived purely from this state.
+   * `rotation` is a row-major 3x3 integer matrix that maps a vector in the cubie's home frame to the world frame.
+   * The renderer uses this to snap meshes to the authoritative state.
+   */
+  cubiePoses(): CubiePose[] {
+    const poses: CubiePose[] = [];
+    for (let slot = 0; slot < 8; slot++) {
+      const piece = this.cp[slot];
+      const homes: Vec3[] = [];
+      const curs: Vec3[] = [];
+      for (let k = 0; k < 3; k++) {
+        homes.push(GEOM[CORNER_FACELETS[piece][k]].n);
+        curs.push(GEOM[CORNER_FACELETS[slot][(k + this.co[slot]) % 3]].n);
+      }
+      poses.push({
+        home: [...GEOM[CORNER_FACELETS[piece][0]].pos] as Vec3,
+        position: [...GEOM[CORNER_FACELETS[slot][0]].pos] as Vec3,
+        rotation: matrixFromPairs(homes, curs),
+      });
+    }
+    for (let slot = 0; slot < 12; slot++) {
+      const piece = this.ep[slot];
+      const homes: Vec3[] = [];
+      const curs: Vec3[] = [];
+      for (let k = 0; k < 2; k++) {
+        homes.push(GEOM[EDGE_FACELETS[piece][k]].n);
+        curs.push(GEOM[EDGE_FACELETS[slot][(k + this.eo[slot]) % 2]].n);
+      }
+      homes.push(cross(homes[0], homes[1]));
+      curs.push(cross(curs[0], curs[1]));
+      poses.push({
+        home: [...GEOM[EDGE_FACELETS[piece][0]].pos] as Vec3,
+        position: [...GEOM[EDGE_FACELETS[slot][0]].pos] as Vec3,
+        rotation: matrixFromPairs(homes, curs),
+      });
+    }
+    for (let slot = 0; slot < 6; slot++) {
+      const piece = this.centers[slot];
+      poses.push({
+        home: [...GEOM[9 * piece + 4].pos] as Vec3,
+        position: [...GEOM[9 * slot + 4].pos] as Vec3,
+        rotation: centerMatrix(GEOM[9 * piece + 4].n, GEOM[9 * slot + 4].n),
+      });
+    }
+    return poses;
   }
 
   /** Human-readable reasons the state is not a reachable cube (empty if it is legal). */

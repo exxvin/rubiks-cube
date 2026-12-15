@@ -1,3 +1,31 @@
-:root { color-scheme: dark; }
-html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: system-ui, sans-serif; }
-#app { height: 100%; }
+:root { color-scheme: dark; --bg: #15161a; --panel: #1d1f25; --line: #2d3039; --text: #e8e8ea; --muted: #9aa0ab; --accent: #4c8dff; --good: #3ecf7a; --bad: #ff6b5e; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+
+#layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100%; }
+#app { min-width: 0; min-height: 0; height: 100%; }
+.fatal { padding: 2rem; }
+
+#sidebar { background: var(--panel); border-left: 1px solid var(--line); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.panel { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #20232a; }
+.panel h2 { margin: 0 0 10px; font-size: 0.95rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.label { color: var(--muted); font-size: 0.8rem; margin: 6px 0 4px; }
+.row .label { margin: 0; }
+
+button { font: inherit; color: #fff; background: var(--accent); border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { filter: brightness(1.1); }
+button.secondary { background: #3a3f4b; }
+select { font: inherit; color: var(--text); background: #2a2e37; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; flex: 1; min-width: 0; }
+
+#scramble-text { display: block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9rem; line-height: 1.5; word-spacing: 0.15em; user-select: all; }
+
+.target { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 3.2rem; font-weight: 700; text-align: center; margin: 12px 0 2px; min-height: 1.2em; }
+.desc { text-align: center; color: var(--muted); font-size: 0.85rem; min-height: 1.3em; margin: 0 0 8px; }
+.feedback { min-height: 3.2em; font-size: 0.88rem; margin: 0 0 8px; }
+.feedback.ok { color: var(--good); }
+.feedback.bad { color: var(--bad); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; text-align: center; }
+.stats dt { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; }
+.stats dd { margin: 2px 0 0; font-size: 1.1rem; font-weight: 600; }
+.tips { color: var(--muted); font-size: 0.78rem; line-height: 1.4; margin: 0; }
