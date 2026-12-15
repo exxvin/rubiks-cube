@@ -30,7 +30,7 @@ export const FACE_COLORS: Record<FaceName, number> = {
 };
 
 export const DIMMED_COLOR = 0x26262a;
-export const HIGHLIGHT_EMISSIVE_INTENSITY = 0.4;
+export const HIGHLIGHT_EMISSIVE_INTENSITY = 1.0;
 
 /** Rotation that turns a plane facing +Z to face each direction. */
 const FACE_EULER: Record<FaceName, readonly [number, number, number]> = {

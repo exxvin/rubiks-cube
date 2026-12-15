@@ -29,3 +29,22 @@ select { font: inherit; color: var(--text); background: #2a2e37; border: 1px sol
 .stats dt { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; }
 .stats dd { margin: 2px 0 0; font-size: 1.1rem; font-weight: 600; }
 .tips { color: var(--muted); font-size: 0.78rem; line-height: 1.4; margin: 0; }
+
+/* lessons */
+#lesson-list h3 { margin: 10px 0 4px; font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+#lesson-list h3:first-child { margin-top: 0; }
+.lesson-item { display: block; width: 100%; text-align: left; background: #2a2e37; margin-bottom: 4px; padding: 6px 10px; font-size: 0.88rem; }
+.lesson-item.active { background: var(--accent); }
+.lesson-item.done { color: var(--good); }
+.lesson-item.active.done { color: #fff; }
+#lesson-player { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.row.between { justify-content: space-between; }
+button.small { padding: 4px 10px; font-size: 0.8rem; }
+button:disabled { opacity: 0.4; cursor: default; filter: none; }
+.tape { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.tape .tok { padding: 2px 6px; border-radius: 6px; background: #2a2e37; color: var(--muted); font-size: 0.9rem; }
+.tape .tok.done { color: var(--text); background: #343a46; }
+.tape .tok.current { background: var(--accent); color: #fff; }
+.tape .tok.next { outline: 1px dashed var(--accent); color: var(--text); }
+.explanation { font-size: 0.9rem; line-height: 1.45; margin: 8px 0; min-height: 4.5em; }
+.check { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; color: var(--muted); }

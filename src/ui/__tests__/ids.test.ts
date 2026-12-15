@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 
 describe('index.html matches the ids used by the UI code', () => {
   const html = readFileSync('index.html', 'utf8');
-  const code = readFileSync('src/ui/TrainerPanel.ts', 'utf8');
+  const code = ['src/ui/TrainerPanel.ts', 'src/ui/LessonPanel.ts'].map((p) => readFileSync(p, 'utf8')).join('\n');
   const ids = [...code.matchAll(/\b(?:el|click)(?:<[^>]*>)?\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1]);
 
   it('finds the ids', () => {
-    expect(ids.length).toBeGreaterThan(8);
+    expect(ids.length).toBeGreaterThan(25);
   });
   it('every id exists exactly once in index.html', () => {
     for (const id of new Set(ids)) {

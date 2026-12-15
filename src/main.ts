@@ -8,6 +8,10 @@ import { DEFAULT_SCRAMBLE_LENGTH, generateScramble } from './engine/Scrambler';
 import { NotationDrill, homesInLayer } from './lessons/DrillRunner';
 import { keyLabelForMove, moveFromKeyEvent } from './input/keybinds';
 import { TrainerPanel } from './ui/TrainerPanel';
+import { LessonPanel } from './ui/LessonPanel';
+import { LESSONS, getLesson } from './lessons/curriculum';
+import { LessonPlayer } from './lessons/LessonPlayer';
+import { parseHomeKey } from './lessons/masks';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
@@ -22,6 +26,16 @@ try {
   const animator = new TurnAnimator(scene.model, controller);
   scene.addFrameListener((dt) => animator.update(dt));
   const drill = new NotationDrill();
+  const lessons = new LessonPlayer(controller, { waitIdle: () => animator.whenIdle() });
+
+  /** Shows the lesson's mask and the layer being turned (pieces keep their state wherever they travel). */
+  const applyLessonStates = () => {
+    if (!lessons.view.lesson) {
+      if (!drill.active) scene.model.resetAllStickers();
+      return;
+    }
+    for (const [key, state] of lessons.getCubieStates()) scene.model.setCubieStickers(cubieId(...parseHomeKey(key)), state);
+  };
 
   /** Highlights the layer(s) the current drill target would turn (where those cubies are right now). */
   const refreshHighlight = () => {
@@ -35,6 +49,7 @@ try {
   });
 
   const startDrill = (level: Parameters<typeof drill.start>[0]) => {
+    lessons.exit();
     drill.start(level);
     panel.setDrillActive(true);
     panel.showTarget(drill.target);
@@ -51,12 +66,14 @@ try {
 
   const panel = new TrainerPanel({
     onScramble() {
+      lessons.exit();
       const scramble = generateScramble(DEFAULT_SCRAMBLE_LENGTH);
       controller.resetImmediate();
       controller.applyInstant(scramble);
       panel.setScramble(algorithmToString(scramble));
     },
     onReset() {
+      lessons.exit();
       controller.resetImmediate();
       panel.setScramble('none yet');
     },
@@ -67,6 +84,26 @@ try {
     onLevelChange(level) {
       if (drill.active) startDrill(level);
     },
+  });
+
+  const lessonPanel = new LessonPanel(LESSONS, {
+    onSelect(id) {
+      const lesson = getLesson(id);
+      if (!lesson) return;
+      if (drill.active) stopDrill();
+      lessons.load(lesson);
+    },
+    onExit: () => lessons.exit(),
+    onPrev: () => lessons.previous(),
+    onNext: () => lessons.next(),
+    onPlayToggle: () => (lessons.view.playing ? lessons.pause() : lessons.play()),
+    onRepeat: () => lessons.repeat(),
+    onPracticeToggle: () => (lessons.view.mode === 'practice' ? lessons.stopPractice() : lessons.startPractice()),
+    onHints: (on) => lessons.setHints(on),
+  });
+  lessons.subscribe((view) => {
+    lessonPanel.render(view, lessons.completedIds);
+    applyLessonStates();
   });
 
   window.addEventListener('keydown', (e) => {
@@ -89,6 +126,7 @@ try {
     if (!move) return;
     e.preventDefault();
     controller.enqueueMove(move); // the cube always does what the key says
+    if (lessons.handleUserMove(move) !== 'ignored') return; // lesson practice handled it
 
     const result = drill.submit(move);
     if (result) {

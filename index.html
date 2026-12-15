@@ -9,6 +9,34 @@
     <div id="layout">
       <main id="app"></main>
       <aside id="sidebar">
+        <section class="panel" id="lesson-panel">
+          <h2>Lessons</h2>
+          <div id="lesson-list"></div>
+          <div id="lesson-player" hidden>
+            <div class="row between">
+              <strong id="lesson-title"></strong>
+              <button id="btn-lesson-exit" type="button" class="secondary small">Exit</button>
+            </div>
+            <p id="lesson-prereq" class="label"></p>
+            <div id="lesson-tape" class="tape"></div>
+            <p id="lesson-explanation" class="explanation"></p>
+            <div class="row">
+              <button id="btn-lesson-prev" type="button" class="secondary">Prev</button>
+              <button id="btn-lesson-next" type="button">Next</button>
+            </div>
+            <div class="row">
+              <button id="btn-lesson-play" type="button" class="secondary">Auto-play</button>
+              <button id="btn-lesson-repeat" type="button" class="secondary">Repeat</button>
+            </div>
+            <div class="row">
+              <button id="btn-lesson-practice" type="button">Your turn</button>
+              <label class="check"><input id="chk-lesson-hints" type="checkbox" checked /> Hints</label>
+            </div>
+            <p id="lesson-feedback" class="feedback" role="status"></p>
+            <p id="lesson-progress" class="label"></p>
+          </div>
+        </section>
+
         <section class="panel" id="scramble-panel">
           <h2>Scramble</h2>
           <div class="row">
