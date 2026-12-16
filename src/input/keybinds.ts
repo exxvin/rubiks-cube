@@ -39,10 +39,47 @@ export function moveFromKeyEvent(
   return e.shiftKey ? { base: move.base, amount: 2 } : move;
 }
 
-function codeLabel(code: string): string {
+export function codeLabel(code: string): string {
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
-  return { Comma: ',', Period: '.', Semicolon: ';' }[code] ?? code;
+  return (
+    {
+      Comma: ',',
+      Period: '.',
+      Semicolon: ';',
+      Slash: '/',
+      Backslash: '\\',
+      BracketLeft: '[',
+      BracketRight: ']',
+      Minus: '-',
+      Equal: '=',
+      Quote: "'",
+    }[code] ?? code
+  );
+}
+
+/** Returns the move token already bound to `code` (excluding `targetToken`), or null if free. */
+export function findKeybindConflict(
+  code: string,
+  targetToken: string,
+  binds: Readonly<Record<string, string>>,
+): string | null {
+  const existing = binds[code];
+  return existing && existing !== targetToken ? existing : null;
+}
+
+/** Returns a new keybind map where `targetToken` is bound to `newCode`, removing any old key for `targetToken` and any conflicting binding on `newCode`. */
+export function rebindMove(
+  binds: Readonly<Record<string, string>>,
+  targetToken: string,
+  newCode: string,
+): Record<string, string> {
+  const next: Record<string, string> = {};
+  for (const [code, token] of Object.entries(binds)) {
+    if (token !== targetToken && code !== newCode) next[code] = token;
+  }
+  next[newCode] = targetToken;
+  return next;
 }
 
 /** Human-readable key for a move, e.g. "I" for R, "Shift + I" for R2.  Null if the move has no key. */

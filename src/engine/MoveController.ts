@@ -81,6 +81,15 @@ export class MoveController {
     this.emit('history');
   }
 
+  /** Replaces the authoritative state immediately without animation (e.g. restoring persisted state). */
+  setStateImmediate(next: CubeState): void {
+    this.state.copyFrom(next);
+    this.history = [];
+    this.pending = [];
+    this.emit('snap');
+    this.emit('history');
+  }
+
   /**
    * Applies moves without animation (lesson setup, scrambles).  Cancels pending animations; the view snaps.
    * Not added to history unless `record` is set.

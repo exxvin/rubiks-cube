@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ALL_AMOUNTS, ALL_MOVE_BASES, moveToString, parseMove } from '../../engine/Notation';
-import { DEFAULT_KEYBINDS, moveFromKeyEvent } from '../keybinds';
+import { DEFAULT_KEYBINDS, findKeybindConflict, moveFromKeyEvent, rebindMove } from '../keybinds';
 
 describe('default keybinds', () => {
   it('bind every move base in both directions exactly once', () => {
@@ -24,5 +24,25 @@ describe('default keybinds', () => {
     expect(moveToString(moveFromKeyEvent({ code: 'KeyT', shiftKey: true })!)).toBe('x2');
     expect(moveFromKeyEvent({ code: 'KeyZ', shiftKey: false })).toBeNull();
     expect(moveFromKeyEvent({ code: 'Space', shiftKey: false })).toBeNull();
+  });
+});
+
+describe('keybind conflict detection and rebinding', () => {
+  it('detects when a key is already bound to a different move', () => {
+    expect(findKeybindConflict('KeyI', 'U', DEFAULT_KEYBINDS)).toBe('R');
+    expect(findKeybindConflict('KeyI', 'R', DEFAULT_KEYBINDS)).toBeNull();
+    expect(findKeybindConflict('KeyZ', 'R', DEFAULT_KEYBINDS)).toBeNull();
+  });
+
+  it('rebinds a move cleanly without leaving duplicate keys or duplicate moves', () => {
+    const next = rebindMove(DEFAULT_KEYBINDS, 'R', 'KeyZ');
+    expect(next.KeyZ).toBe('R');
+    expect(next.KeyI).toBeUndefined();
+
+    // Rebinding onto an already-used key unbinds the previous owner
+    const swapped = rebindMove(DEFAULT_KEYBINDS, 'R', 'KeyJ');
+    expect(swapped.KeyJ).toBe('R');
+    expect(swapped.KeyI).toBeUndefined();
+    expect(Object.values(swapped)).not.toContain('U');
   });
 });

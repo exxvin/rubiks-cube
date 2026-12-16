@@ -16,7 +16,7 @@ const TIER2 = LESSONS.filter((l) => l.tier === 2);
 describe('lesson schema', () => {
   it('has Tier 1 and Tier 2 content with unique ids', () => {
     expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
-    expect([...lessonsByTier().keys()]).toEqual([1, 2]);
+    expect([...lessonsByTier().keys()]).toEqual([1, 2, 3, 4]);
     const t1 = LESSONS.filter((l) => l.tier === 1).map((l) => l.id);
     expect(t1).toContain('t1-anatomy');
     const t2 = TIER2.map((l) => l.id);
@@ -193,5 +193,44 @@ describe('Tier 2 lessons: what they teach is actually true', () => {
     expect(yellowEdgesUp(pre)).toBe(4);
     expect(dLayerSolved(pre) && midSolved(pre).every(Boolean)).toBe(true);
     expect(at(l, 0).isSolved()).toBe(false);
+  });
+});
+
+describe('Tier 3 & Tier 4 lessons: 4LLL and CFOP', () => {
+  const TIER3_4 = LESSONS.filter((l) => l.tier === 3 || l.tier === 4);
+
+  it('all start with yellow on top and white on the bottom', () => {
+    for (const l of TIER3_4) {
+      const raw = at(l).toFaceletString({ normalize: false });
+      expect(raw[4], l.id).toBe('D');
+      expect(raw[31], l.id).toBe('U');
+    }
+  });
+
+  it('all non-concept Tier 3 & 4 lessons preserve F2L and end with a solved cube', () => {
+    for (const l of TIER3_4) {
+      if (l.type === 'concept') continue;
+      expect(at(l, 0).isSolved(), `${l.id} should not start solved`).toBe(false);
+      const end = at(l, l.solutionMoves.length);
+      expect(end.isSolved(), `${l.id} should end solved`).toBe(true);
+    }
+  });
+
+  it('2-Look OLL L-shape starts with an L yellow cross and ends with a full cross', () => {
+    const l = L('t3-2look-oll-edges');
+    const pre = f(at(l, 0));
+    expect(dLayerSolved(pre) && midSolved(pre).every(Boolean)).toBe(true);
+    expect(crossShape(pre)).toBe('L');
+    expect(yellowEdgesUp(f(at(l, l.solutionMoves.length)))).toBe(4);
+  });
+
+  it('F2L pair & insert starts with 3 solved slots and 1 unpaired in U, ends with all 4 F2L slots solved', () => {
+    const l = L('t4-f2l-pair');
+    const pre = f(at(l, 0));
+    expect(crossSolved(pre)).toBe(true);
+    expect(dCornersSolved(pre).filter(Boolean)).toHaveLength(3);
+    expect(midSolved(pre).filter(Boolean)).toHaveLength(3);
+    const end = f(at(l, l.solutionMoves.length));
+    expect(dLayerSolved(end) && midSolved(end).every(Boolean)).toBe(true);
   });
 });

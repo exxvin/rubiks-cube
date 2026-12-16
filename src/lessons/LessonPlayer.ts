@@ -4,7 +4,7 @@
 import { CubeState } from '../engine/CubeState';
 import type { MoveController } from '../engine/MoveController';
 import type { Move } from '../engine/Notation';
-import { keyLabelForMove } from '../input/keybinds';
+import { DEFAULT_KEYBINDS, keyLabelForMove } from '../input/keybinds';
 import { explanationAt, maxStep, type Lesson } from './curriculum';
 import { hintFor, homesInLayer } from './DrillRunner';
 import { computeCubieStates, type CubieVisualState } from './masks';
@@ -39,6 +39,7 @@ export interface LessonPlayerDeps {
   /** Pause between auto-played moves (default: real timers). */
   delay?: (ms: number) => Promise<void>;
   pauseMs?: number;
+  getKeybinds?: () => Readonly<Record<string, string>>;
 }
 
 const NO_FEEDBACK: LessonFeedback = { kind: 'none', text: '' };
@@ -49,6 +50,7 @@ export class LessonPlayer {
   private readonly waitIdle: () => Promise<void>;
   private readonly delay: (ms: number) => Promise<void>;
   private readonly pauseMs: number;
+  private readonly getKeybinds: () => Readonly<Record<string, string>>;
 
   private lesson: Lesson | null = null;
   private mode: LessonMode = 'demo';
@@ -70,6 +72,7 @@ export class LessonPlayer {
     this.waitIdle = deps.waitIdle ?? (() => Promise.resolve());
     this.delay = deps.delay ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.pauseMs = deps.pauseMs ?? 350;
+    this.getKeybinds = deps.getKeybinds ?? (() => DEFAULT_KEYBINDS);
     // In practice mode the progress comes from the controller's history, so undo etc. must refresh the view.
     controller.subscribe(() => {
       if (!this.busy && this.lesson && this.mode === 'practice') this.emit();
@@ -106,7 +109,7 @@ export class LessonPlayer {
       explanation: this.mode === 'practice' ? this.practiceText(lesson, step) : explanationAt(lesson, step),
       feedback: this.feedback,
       nextMove,
-      nextKey: nextMove ? keyLabelForMove(nextMove) : null,
+      nextKey: nextMove ? keyLabelForMove(nextMove, this.getKeybinds()) : null,
       unmetPrerequisites: lesson.prerequisites.filter((id) => !this.completed.has(id)),
     };
   }

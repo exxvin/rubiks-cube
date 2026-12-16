@@ -2,11 +2,12 @@ import './style.css';
 import { CubeScene } from './renderer/CubeScene';
 import { TurnAnimator } from './renderer/TurnAnimator';
 import { cubieId } from './renderer/CubieMesh';
+import { CubeState } from './engine/CubeState';
 import { MoveController } from './engine/MoveController';
 import { algorithmToString, parseAlgorithm } from './engine/Notation';
 import { DEFAULT_SCRAMBLE_LENGTH, generateScramble } from './engine/Scrambler';
 import { NotationDrill, homesInLayer } from './lessons/DrillRunner';
-import { keyLabelForMove, moveFromKeyEvent } from './input/keybinds';
+import { DEFAULT_KEYBINDS, keyLabelForMove, moveFromKeyEvent } from './input/keybinds';
 import { TrainerPanel } from './ui/TrainerPanel';
 import { LessonPanel } from './ui/LessonPanel';
 import { LESSONS, getLesson } from './lessons/curriculum';
@@ -15,6 +16,8 @@ import { parseHomeKey } from './lessons/masks';
 import { SolverClient } from './solver/SolverClient';
 import { SolutionPlayer } from './solver/SolutionPlayer';
 import { SolverPanel } from './ui/SolverPanel';
+import { KeybindPanel } from './ui/KeybindPanel';
+import { loadPersistedState, savePersistedState, type PersistedState } from './storage/persistence';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
@@ -24,12 +27,54 @@ function isTextTarget(t: EventTarget | null): boolean {
 }
 
 try {
+  const persisted: PersistedState = loadPersistedState();
+  let keybinds: Record<string, string> = { ...persisted.keybinds };
+
+  const layout = document.getElementById('layout')!;
+  const sidebarToggle = document.getElementById('btn-sidebar-toggle') as HTMLButtonElement;
+  const applySidebarState = (collapsed: boolean) => {
+    layout.classList.toggle('collapsed', collapsed);
+    sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+    sidebarToggle.textContent = collapsed ? 'Show panel' : 'Hide panel';
+  };
+  applySidebarState(persisted.sidebarCollapsed);
+
   const scene = new CubeScene(app);
   const controller = new MoveController();
+  if (persisted.lastCubeFacelets) {
+    try {
+      const restored = CubeState.fromFaceletString(persisted.lastCubeFacelets);
+      if (restored.validateLegality()) controller.setStateImmediate(restored);
+    } catch {
+      // ignore invalid saved cube state
+    }
+  }
   const animator = new TurnAnimator(scene.model, controller);
   scene.addFrameListener((dt) => animator.update(dt));
   const drill = new NotationDrill();
-  const lessons = new LessonPlayer(controller, { waitIdle: () => animator.whenIdle() });
+  drill.setBestStreak(persisted.drillBestStreak);
+  const lessons = new LessonPlayer(controller, {
+    waitIdle: () => animator.whenIdle(),
+    getKeybinds: () => keybinds,
+  });
+  lessons.markCompleted(persisted.completedLessonIds);
+
+  const persistNow = () => {
+    savePersistedState({
+      schemaVersion: 1,
+      completedLessonIds: [...lessons.completedIds],
+      drillBestStreak: drill.stats.bestStreak,
+      keybinds,
+      lastCubeFacelets: lessons.view.lesson || controller.state.isSolved() ? null : controller.state.toFaceletString(),
+      sidebarCollapsed: layout.classList.contains('collapsed'),
+    });
+  };
+
+  sidebarToggle.addEventListener('click', () => {
+    applySidebarState(!layout.classList.contains('collapsed'));
+    sidebarToggle.blur();
+    persistNow();
+  });
 
   // The solver builds its tables in a Web Worker so the 3D view never freezes.
   const solver = new SolverClient(() => new Worker(new URL('./solver/solver.worker.ts', import.meta.url), { type: 'module' }));
@@ -57,6 +102,7 @@ try {
   };
   controller.subscribe(() => {
     if (drill.active) refreshHighlight();
+    persistNow();
   });
 
   const startDrill = (level: Parameters<typeof drill.start>[0]) => {
@@ -164,9 +210,26 @@ try {
     lessonPanel.render(view, lessons.completedIds);
     applyLessonStates();
   });
+  lessons.subscribeCompleted(() => persistNow());
+  lessonPanel.render(lessons.view, lessons.completedIds);
+  panel.showStats(drill.stats);
+
+  const keybindPanel = new KeybindPanel({
+    getKeybinds: () => keybinds,
+    onChange(next) {
+      keybinds = next;
+      persistNow();
+      lessonPanel.render(lessons.view, lessons.completedIds);
+    },
+    onReset() {
+      keybinds = { ...DEFAULT_KEYBINDS };
+      persistNow();
+      lessonPanel.render(lessons.view, lessons.completedIds);
+    },
+  });
 
   window.addEventListener('keydown', (e) => {
-    if (e.repeat || isTextTarget(e.target)) return;
+    if (e.repeat || isTextTarget(e.target) || keybindPanel.isOpen) return;
 
     const ctrl = e.ctrlKey || e.metaKey;
     if ((ctrl && e.code === 'KeyZ' && !e.shiftKey) || (e.code === 'Backspace' && !ctrl && !e.altKey)) {
@@ -181,7 +244,7 @@ try {
     }
     if (ctrl || e.altKey) return; // leave browser shortcuts (reload, copy, ...) alone
 
-    const move = moveFromKeyEvent(e);
+    const move = moveFromKeyEvent(e, keybinds);
     if (!move) return;
     e.preventDefault();
     controller.enqueueMove(move); // the cube always does what the key says
@@ -191,8 +254,9 @@ try {
     if (result) {
       if (result.correct) {
         panel.showFeedback('ok', 'Correct!');
+        persistNow();
       } else {
-        const key = keyLabelForMove(result.expected);
+        const key = keyLabelForMove(result.expected, keybinds);
         panel.showFeedback('bad', `${result.hint}${key ? ` Key: ${key}.` : ''}`);
       }
       panel.showTarget(drill.target);

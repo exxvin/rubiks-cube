@@ -7,7 +7,11 @@
   </head>
   <body>
     <div id="layout">
-      <main id="app"></main>
+      <main id="app">
+        <button id="btn-sidebar-toggle" type="button" class="secondary small sidebar-toggle" aria-expanded="true" title="Toggle sidebar">
+          Hide panel
+        </button>
+      </main>
       <aside id="sidebar">
         <section class="panel" id="lesson-panel">
           <h2>Lessons</h2>
@@ -90,8 +94,29 @@
           </dl>
         </section>
 
-        <p class="tips">Drag to orbit, scroll to zoom. Space resets the camera, Backspace undoes. Hold Shift for a half turn.</p>
+        <div class="row between">
+          <p class="tips">Drag to orbit, scroll to zoom. Space resets camera, Backspace undoes, Shift for half turn.</p>
+          <button id="btn-keybinds-open" type="button" class="secondary small">Keybinds</button>
+        </div>
       </aside>
+    </div>
+
+    <div id="keybind-drawer" class="drawer-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="keybind-title">
+      <div class="drawer-card">
+        <div class="row between">
+          <h2 id="keybind-title">Keybinds</h2>
+          <div class="row">
+            <button id="btn-keybinds-reset" type="button" class="secondary small">Reset defaults</button>
+            <button id="btn-keybinds-close" type="button" class="secondary small">Close</button>
+          </div>
+        </div>
+        <p class="label">Click any move's key to rebind it. Hold Shift while pressing a key for a half turn (e.g. R2).</p>
+        <div class="warning-bar">
+          <p id="keybind-warning" class="feedback bad" hidden role="alert"></p>
+          <button id="btn-keybinds-confirm" type="button" class="small" hidden>Replace</button>
+        </div>
+        <div id="keybind-list"></div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

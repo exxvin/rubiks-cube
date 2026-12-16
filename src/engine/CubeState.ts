@@ -297,6 +297,15 @@ export class CubeState {
     this.centers = p.centers;
   }
 
+  copyFrom(other: CubeState): this {
+    this.cp = [...other.cp];
+    this.co = [...other.co];
+    this.ep = [...other.ep];
+    this.eo = [...other.eo];
+    this.centers = [...other.centers];
+    return this;
+  }
+
   applyMove(move: Move): this {
     const table = TABLES.get(`${move.base}${move.amount}`);
     if (!table) throw new Error(`Unknown move ${move.base}${move.amount}`);

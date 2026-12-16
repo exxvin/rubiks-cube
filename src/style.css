@@ -2,8 +2,12 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
 
-#layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100%; }
-#app { min-width: 0; min-height: 0; height: 100%; }
+#layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; height: 100%; transition: grid-template-columns 150ms ease; }
+#layout.collapsed { grid-template-columns: minmax(0, 1fr) 0px; }
+#layout.collapsed #sidebar { padding: 0; border-left: 0; overflow: hidden; }
+#app { position: relative; min-width: 0; min-height: 0; height: 100%; }
+.sidebar-toggle { position: absolute; top: 12px; right: 12px; z-index: 10; opacity: 0.88; }
+.sidebar-toggle:hover { opacity: 1; }
 .fatal { padding: 2rem; }
 
 #sidebar { background: var(--panel); border-left: 1px solid var(--line); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
@@ -55,3 +59,21 @@ button:disabled { opacity: 0.4; cursor: default; filter: none; }
 .badge.ready { background: #1d4a31; color: var(--good); }
 .badge.error { background: #55231f; color: var(--bad); }
 #solver-message { min-height: 1.2em; }
+
+/* keybind drawer */
+.drawer-backdrop[hidden] { display: none; }
+.drawer-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(10, 11, 14, 0.72); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.drawer-card { width: min(680px, 100%); max-height: 85vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+.drawer-card h2 { margin: 0; font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.drawer-card h3 { margin: 14px 0 8px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.warning-bar { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.warning-bar .feedback { min-height: 0; margin: 0; flex: 1; }
+.keybind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.keybind-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #262932; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.keybind-move { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; font-size: 0.92rem; }
+.keybind-key.listening { background: var(--accent); color: #fff; }
+.keybind-key.unbound { color: var(--muted); font-style: italic; }
+
+@media (max-width: 900px) {
+  #layout { grid-template-columns: minmax(0, 1fr) 280px; }
+}

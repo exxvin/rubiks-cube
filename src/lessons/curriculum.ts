@@ -55,6 +55,8 @@ const WHITE_LAYER: PieceSelector = { y: 1 };
 const MIDDLE_EDGES: PieceSelector = { types: ['edge'], y: 0 };
 const YELLOW_EDGES: PieceSelector = { types: ['edge'], y: -1 };
 const YELLOW_CORNERS: PieceSelector = { types: ['corner'], y: -1 };
+const YELLOW_LAYER: PieceSelector = { y: -1 };
+const F2L_LAYERS: PieceSelector = { y: [0, 1] };
 
 /** Dim everything, then bring the given pieces back to full colour. */
 const focus = (...keep: PieceSelector[]): MaskRule[] => [
@@ -422,6 +424,285 @@ const suneDrill: Lesson = {
   prerequisites: ['t2-corner-orient'],
 };
 
+// ---------- Tier 3: 4-Look Last Layer (2-Look OLL + 2-Look PLL) ----------
+
+const fourLookOverview: Lesson = {
+  id: 't3-4lll-overview',
+  tier: 3,
+  type: 'concept',
+  title: '4-Look Last Layer overview',
+  description: 'Solve the entire yellow last layer in 4 predictable steps.',
+  setupMoves: alg('x2'),
+  solutionMoves: [],
+  stepExplanations: [
+    '4-Look Last Layer (4LLL) bridges the beginner method and full CFOP. Instead of orienting and permuting one piece at a time, you finish the last layer in 4 looks: 2 for OLL (orient) and 2 for PLL (permute).',
+    'LOOK 1 — OLL Edges: orient the four yellow edges to form the yellow cross using F R U R\' U\' F\' (line) or f R U R\' U\' f\' (L-shape).',
+    'LOOK 2 — OLL Corners: orient all four yellow corners at once so the entire top face is yellow. There are only 7 cases (Sune, Antisune, H, Pi, U, T, L).',
+    'LOOK 3 — PLL Corners: permute the yellow corners into their correct positions relative to each other (2 cases: adjacent swap or diagonal swap).',
+    'LOOK 4 — PLL Edges: cycle the last-layer edges into place (4 cases: Ua, Ub, H, Z) to finish the cube!',
+  ],
+  stickerMaskRules: [
+    ...focus(CENTERS, YELLOW_LAYER),
+    { select: YELLOW_EDGES, state: 'highlighted', from: 1, to: 1 },
+    { select: YELLOW_CORNERS, state: 'highlighted', from: 2, to: 3 },
+    { select: YELLOW_EDGES, state: 'highlighted', from: 4, to: 4 },
+  ],
+  hints: [],
+  prerequisites: ['t2-drill-sune'],
+};
+
+const ollEdgesWide: Lesson = {
+  id: 't3-2look-oll-edges',
+  tier: 3,
+  type: 'guided',
+  title: '2-Look OLL: L-shape cross',
+  description:
+    'With two adjacent yellow edges forming an L-shape in the back-left, one wide-F trigger (f R U R\' U\' f\') solves the yellow cross in one look.',
+  setupMoves: alg("x2 f U R U' R' f'"),
+  solutionMoves: alg("f R U R' U' f'"),
+  stepExplanations: [
+    'f: turn the front two layers clockwise together.',
+    'R: right face clockwise.',
+    'U: top face clockwise.',
+    "R': right face counter-clockwise.",
+    "U': top face counter-clockwise.",
+    "f': turn the front two layers back counter-clockwise. Yellow cross complete!",
+  ],
+  stickerMaskRules: focus(CENTERS, F2L_LAYERS, YELLOW_EDGES),
+  hints: ["Hold the L-shape in the back-left and run f (R U R' U') f'.", "Wide f is key 1, f' is key 2."],
+  prerequisites: ['t3-4lll-overview'],
+};
+
+const ollAntisune: Lesson = {
+  id: 't3-2look-oll-antisune',
+  tier: 3,
+  type: 'drill',
+  title: '2-Look OLL: Antisune',
+  description:
+    'Antisune is the mirror/inverse of Sune: R U2 R\' U\' R U\' R\'. Spot the single yellow corner in the front-right with yellow facing right.',
+  setupMoves: alg("x2 R U R' U R U2 R'"),
+  solutionMoves: alg("R U2 R' U' R U' R'"),
+  stepExplanations: [
+    'R: right face clockwise.',
+    'U2: top half turn.',
+    "R': right face counter-clockwise.",
+    "U': top face counter-clockwise.",
+    'R: right face clockwise.',
+    "U': top face counter-clockwise.",
+    "R': right face counter-clockwise.",
+  ],
+  stickerMaskRules: focus(CENTERS, F2L_LAYERS, YELLOW_LAYER),
+  hints: ["Antisune is R U2 R' U' R U' R'.", 'Start with R (I), then U2 (Shift + J).'],
+  prerequisites: ['t3-2look-oll-edges'],
+};
+
+const ollT: Lesson = {
+  id: 't3-2look-oll-t',
+  tier: 3,
+  type: 'drill',
+  title: '2-Look OLL: T-OLL (Chameleon)',
+  description:
+    'Two yellow corners are oriented on the right and two face outward on the left (one front, one back). Solve with r U R\' U\' r\' F R F\'.',
+  setupMoves: alg("x2 F R' F' r U R U' r'"),
+  solutionMoves: alg("r U R' U' r' F R F'"),
+  stepExplanations: [
+    'r: wide right two layers clockwise.',
+    'U: top face clockwise.',
+    "R': right face counter-clockwise.",
+    "U': top face counter-clockwise.",
+    "r': wide right two layers counter-clockwise.",
+    'F: front face clockwise.',
+    'R: right face clockwise.',
+    "F': front face counter-clockwise.",
+  ],
+  stickerMaskRules: focus(CENTERS, F2L_LAYERS, YELLOW_LAYER),
+  hints: ["Combine a wide sexy move (r U R' U') with a sledgehammer finish (r' F R F').", "Wide r is U, r' is M."],
+  prerequisites: ['t3-2look-oll-antisune'],
+};
+
+const pllCornersAa: Lesson = {
+  id: 't3-2look-pll-corners',
+  tier: 3,
+  type: 'guided',
+  title: '2-Look PLL: Aa-Perm (Corners)',
+  description:
+    'All yellow stickers are on top. With matching corner headlights on the back, cycle the remaining three corners with R\' F R\' B2 R F\' R\' B2 R2.',
+  setupMoves: alg("x2 R2 B2 R F R' B2 R F' R"),
+  solutionMoves: alg("R' F R' B2 R F' R' B2 R2"),
+  stepExplanations: [
+    "R': right face counter-clockwise.",
+    'F: front face clockwise.',
+    "R': right face counter-clockwise.",
+    'B2: back face half turn.',
+    'R: right face clockwise.',
+    "F': front face counter-clockwise.",
+    "R': right face counter-clockwise.",
+    'B2: back face half turn.',
+    'R2: right face half turn. All corners are now permuted!',
+  ],
+  stickerMaskRules: focus(CENTERS, F2L_LAYERS, YELLOW_CORNERS),
+  hints: ["Sequence: R' F R' B2 R F' R' B2 R2.", 'Remember Shift + O for B2 and Shift + I for R2.'],
+  prerequisites: ['t3-2look-oll-t'],
+};
+
+const pllEdgesUa: Lesson = {
+  id: 't3-2look-pll-edges',
+  tier: 3,
+  type: 'drill',
+  title: '2-Look PLL: Ua-Perm (Edges)',
+  description:
+    'Corners are solved and one full bar sits in the back. Cycle the front three edges counter-clockwise with Ua-Perm: R U\' R U R U R U\' R\' U\' R2.',
+  setupMoves: alg("x2 R2 U R U R' U' R' U' R' U R'"),
+  solutionMoves: alg("R U' R U R U R U' R' U' R2"),
+  stepExplanations: [
+    'R: right face clockwise.',
+    "U': top face counter-clockwise.",
+    'R: right face clockwise.',
+    'U: top face clockwise.',
+    'R: right face clockwise.',
+    'U: top face clockwise.',
+    'R: right face clockwise.',
+    "U': top face counter-clockwise.",
+    "R': right face counter-clockwise.",
+    "U': top face counter-clockwise.",
+    'R2: right face half turn. Cube solved!',
+  ],
+  stickerMaskRules: focus(CENTERS, F2L_LAYERS, YELLOW_LAYER),
+  hints: ["Ua-Perm: R U' R U R U R U' R' U' R2.", 'All moves are on the R and U faces.'],
+  prerequisites: ['t3-2look-pll-corners'],
+};
+
+// ---------- Tier 4: CFOP ----------
+
+const cfopOverview: Lesson = {
+  id: 't4-cfop-overview',
+  tier: 4,
+  type: 'concept',
+  title: 'CFOP method overview',
+  description: 'Cross, F2L, OLL, PLL — the standard speedcubing method.',
+  setupMoves: alg('x2'),
+  solutionMoves: [],
+  stepExplanations: [
+    'CFOP stands for Cross, F2L (First Two Layers), OLL (Orientation of the Last Layer), and PLL (Permutation of the Last Layer).',
+    '1. CROSS: Solve the four white cross edges directly on the bottom face (without the daisy), ideally in 8 moves or fewer.',
+    '2. F2L: Instead of solving white corners and middle edges separately, pair each corner with its matching edge in the top layer and insert both together into one of the four slots.',
+    '3. OLL: Orient the entire yellow face in 1 look (57 algorithms) instead of 2.',
+    '4. PLL: Permute all remaining last-layer pieces in 1 look (21 algorithms) to solve the cube!',
+  ],
+  stickerMaskRules: [
+    ...focus(CENTERS),
+    { select: WHITE_EDGES, state: 'highlighted', from: 1, to: 1 },
+    { select: F2L_LAYERS, state: 'highlighted', from: 2, to: 2 },
+    { select: YELLOW_LAYER, state: 'highlighted', from: 3, to: 4 },
+  ],
+  hints: [],
+  prerequisites: ['t3-2look-pll-edges'],
+};
+
+const f2lBasicPair: Lesson = {
+  id: 't4-f2l-pair',
+  tier: 4,
+  type: 'guided',
+  title: 'F2L: Pair & insert',
+  description:
+    'The front-right white corner and its matching middle-layer edge are both in the top layer with opposite colors on top. Pair and insert them in 4 moves: U R U\' R\'.',
+  setupMoves: alg("x2 R U R' U'"),
+  solutionMoves: alg("U R U' R'"),
+  stepExplanations: [
+    'U: move the corner over the back-right so lifting the slot pairs it with the edge.',
+    'R: bring the slot up — the corner and edge snap together into a solved F2L pair!',
+    "U': tuck the joined pair back into the front-right slot.",
+    "R': close the right face down. Both the corner and middle edge are solved together!",
+  ],
+  stickerMaskRules: focus(CENTERS, F2L_LAYERS),
+  hints: ["Use U R U' R' to pair the corner and edge and drop them into the front-right slot."],
+  prerequisites: ['t4-cfop-overview'],
+};
+
+const oll33Key: Lesson = {
+  id: 't4-oll-33',
+  tier: 4,
+  type: 'drill',
+  title: '1-Look OLL 33: T-Key',
+  description:
+    'A fast 1-Look OLL combining Sexy Move + Sledgehammer: (R U R\' U\') (R\' F R F\'). Solves the entire top face in one look.',
+  setupMoves: alg("x2 F R' F' R U R U' R'"),
+  solutionMoves: alg("R U R' U' R' F R F'"),
+  stepExplanations: [
+    'R: right face clockwise.',
+    'U: top face clockwise.',
+    "R': right face counter-clockwise.",
+    "U': top face counter-clockwise (end of Sexy Move).",
+    "R': right face counter-clockwise (start of Sledgehammer).",
+    'F: front face clockwise.',
+    'R: right face clockwise.',
+    "F': front face counter-clockwise. Top face oriented!",
+  ],
+  stickerMaskRules: focus(CENTERS, F2L_LAYERS, YELLOW_LAYER),
+  hints: ["Execute (R U R' U') then (R' F R F').", 'Notice the double R\' in the middle: K twice!'],
+  prerequisites: ['t4-f2l-pair'],
+};
+
+const pllTPerm: Lesson = {
+  id: 't4-pll-tperm',
+  tier: 4,
+  type: 'drill',
+  title: '1-Look PLL: T-Perm',
+  description:
+    'One of the most iconic 1-Look PLLs. Swaps the two right corners and the left/right edges in a single 14-move algorithm.',
+  setupMoves: alg("x2 R U R' U' R' F R2 U' R' U' R U R' F'"),
+  solutionMoves: alg("R U R' U' R' F R2 U' R' U' R U R' F'"),
+  stepExplanations: [
+    'R: right face clockwise.',
+    'U: top face clockwise.',
+    "R': right face counter-clockwise.",
+    "U': top face counter-clockwise.",
+    "R': right face counter-clockwise.",
+    'F: front face clockwise.',
+    'R2: right face half turn.',
+    "U': top face counter-clockwise.",
+    "R': right face counter-clockwise.",
+    "U': top face counter-clockwise.",
+    'R: right face clockwise.',
+    'U: top face clockwise.',
+    "R': right face counter-clockwise.",
+    "F': front face counter-clockwise. Cube solved!",
+  ],
+  stickerMaskRules: focus(CENTERS, F2L_LAYERS, YELLOW_LAYER),
+  hints: ["T-Perm: R U R' U' R' F R2 U' R' U' R U R' F'.", 'Starts with Sexy Move, then R\' F R2 U\' R\' U\' R U R\' F\'.'],
+  prerequisites: ['t4-oll-33'],
+};
+
+const pllJbPerm: Lesson = {
+  id: 't4-pll-jbperm',
+  tier: 4,
+  type: 'drill',
+  title: '1-Look PLL: Jb-Perm',
+  description:
+    'A fast 1-Look PLL that swaps the two right-side corners and the front/right edges, leaving a solved 1x1x3 block on the left.',
+  setupMoves: alg("x2 R U R' F' R U R' U' R' F R2 U' R' U'"),
+  solutionMoves: alg("R U R' F' R U R' U' R' F R2 U' R' U'"),
+  stepExplanations: [
+    'R: right face clockwise.',
+    'U: top face clockwise.',
+    "R': right face counter-clockwise.",
+    "F': front face counter-clockwise.",
+    'R: right face clockwise.',
+    'U: top face clockwise.',
+    "R': right face counter-clockwise.",
+    "U': top face counter-clockwise.",
+    "R': right face counter-clockwise.",
+    'F: front face clockwise.',
+    'R2: right face half turn.',
+    "U': top face counter-clockwise.",
+    "R': right face counter-clockwise.",
+    "U': top face counter-clockwise. Cube solved!",
+  ],
+  stickerMaskRules: focus(CENTERS, F2L_LAYERS, YELLOW_LAYER),
+  hints: ["Jb-Perm: R U R' F' R U R' U' R' F R2 U' R' U'."],
+  prerequisites: ['t4-pll-tperm'],
+};
+
 export const LESSONS: readonly Lesson[] = [
   anatomy,
   notationFaces,
@@ -436,6 +717,17 @@ export const LESSONS: readonly Lesson[] = [
   cornerPosition,
   cornerOrient,
   suneDrill,
+  fourLookOverview,
+  ollEdgesWide,
+  ollAntisune,
+  ollT,
+  pllCornersAa,
+  pllEdgesUa,
+  cfopOverview,
+  f2lBasicPair,
+  oll33Key,
+  pllTPerm,
+  pllJbPerm,
 ];
 
 export function getLesson(id: string): Lesson | undefined {
