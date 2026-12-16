@@ -4,7 +4,7 @@ import { TurnAnimator } from './renderer/TurnAnimator';
 import { cubieId } from './renderer/CubieMesh';
 import { CubeState } from './engine/CubeState';
 import { MoveController } from './engine/MoveController';
-import { algorithmToString, parseAlgorithm } from './engine/Notation';
+import { algorithmToString, parseAlgorithm, type Move } from './engine/Notation';
 import { DEFAULT_SCRAMBLE_LENGTH, generateScramble } from './engine/Scrambler';
 import { NotationDrill, homesInLayer } from './lessons/DrillRunner';
 import { DEFAULT_KEYBINDS, keyLabelForMove, moveFromKeyEvent } from './input/keybinds';
@@ -17,6 +17,7 @@ import { SolverClient } from './solver/SolverClient';
 import { SolutionPlayer } from './solver/SolutionPlayer';
 import { SolverPanel } from './ui/SolverPanel';
 import { KeybindPanel } from './ui/KeybindPanel';
+import { OnScreenKeybinds } from './ui/OnScreenKeybinds';
 import { loadPersistedState, savePersistedState, type PersistedState } from './storage/persistence';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -74,6 +75,12 @@ try {
     applySidebarState(!layout.classList.contains('collapsed'));
     sidebarToggle.blur();
     persistNow();
+  });
+
+  const cameraResetBtn = document.getElementById('btn-camera-reset') as HTMLButtonElement;
+  cameraResetBtn.addEventListener('click', () => {
+    scene.resetCamera();
+    cameraResetBtn.blur();
   });
 
   // The solver builds its tables in a Web Worker so the 3D view never freezes.
@@ -214,17 +221,43 @@ try {
   lessonPanel.render(lessons.view, lessons.completedIds);
   panel.showStats(drill.stats);
 
+  const dispatchUserMove = (move: Move) => {
+    controller.enqueueMove(move); // the cube always does what the input says
+    if (lessons.handleUserMove(move) !== 'ignored') return; // lesson practice handled it
+
+    const result = drill.submit(move);
+    if (result) {
+      if (result.correct) {
+        panel.showFeedback('ok', 'Correct!');
+        persistNow();
+      } else {
+        const key = keyLabelForMove(result.expected, keybinds);
+        panel.showFeedback('bad', `${result.hint}${key ? ` Key: ${key}.` : ''}`);
+      }
+      panel.showTarget(drill.target);
+      panel.showStats(drill.stats);
+      refreshHighlight();
+    }
+  };
+
+  const onScreenKeybinds = new OnScreenKeybinds({
+    getKeybinds: () => keybinds,
+    onMove: dispatchUserMove,
+  });
+
   const keybindPanel = new KeybindPanel({
     getKeybinds: () => keybinds,
     onChange(next) {
       keybinds = next;
       persistNow();
       lessonPanel.render(lessons.view, lessons.completedIds);
+      onScreenKeybinds.render();
     },
     onReset() {
       keybinds = { ...DEFAULT_KEYBINDS };
       persistNow();
       lessonPanel.render(lessons.view, lessons.completedIds);
+      onScreenKeybinds.render();
     },
   });
 
@@ -247,22 +280,7 @@ try {
     const move = moveFromKeyEvent(e, keybinds);
     if (!move) return;
     e.preventDefault();
-    controller.enqueueMove(move); // the cube always does what the key says
-    if (lessons.handleUserMove(move) !== 'ignored') return; // lesson practice handled it
-
-    const result = drill.submit(move);
-    if (result) {
-      if (result.correct) {
-        panel.showFeedback('ok', 'Correct!');
-        persistNow();
-      } else {
-        const key = keyLabelForMove(result.expected, keybinds);
-        panel.showFeedback('bad', `${result.hint}${key ? ` Key: ${key}.` : ''}`);
-      }
-      panel.showTarget(drill.target);
-      panel.showStats(drill.stats);
-      refreshHighlight();
-    }
+    dispatchUserMove(move);
   });
 
   if (import.meta.env.DEV) {

@@ -18,6 +18,15 @@ export function turnDuration(quarterTurns: number, queueDepth: number): number {
 }
 
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOutQuad = (t: number) => 1 - (1 - t) * (1 - t);
+const easeInQuad = (t: number) => t * t;
+
+function turnEase(t: number, chainedIn: boolean, chainedOut: boolean): number {
+  if (chainedIn && chainedOut) return t;
+  if (chainedIn) return easeOutQuad(t);
+  if (chainedOut) return easeInQuad(t);
+  return easeInOutCubic(t);
+}
 
 interface ActiveTurn {
   readonly token: AnimationToken;
@@ -26,6 +35,7 @@ interface ActiveTurn {
   readonly axis: Axis;
   readonly angle: number;
   readonly duration: number;
+  readonly chainedIn: boolean;
   elapsed: number;
 }
 
@@ -55,17 +65,24 @@ export class TurnAnimator {
   /** Advance the animation; call once per frame. */
   update(deltaMs: number): void {
     let budget = Math.min(deltaMs, MAX_FRAME_MS) * this.timeScale;
-    for (;;) {
-      if (!this.active && !this.startNext()) break;
+    let chained = false;
+    for (; ;) {
+      if (!this.active && !this.startNext(chained)) break;
       const a = this.active!;
+      // If more keys were mashed while this turn was running, gently speed up to stay responsive.
+      const depth = this.controller.pendingCount;
+      const speedBoost = depth > 2 ? Math.min(2, 1 + (depth - 2) * 0.25) : 1;
+      const effectiveBudget = budget * speedBoost;
       const remaining = a.duration - a.elapsed;
-      if (budget < remaining) {
-        a.elapsed += budget;
-        a.pivot.rotation[a.axis] = a.angle * easeInOutCubic(a.elapsed / a.duration);
+      if (effectiveBudget < remaining) {
+        a.elapsed += effectiveBudget;
+        const t = a.elapsed / a.duration;
+        a.pivot.rotation[a.axis] = a.angle * turnEase(t, a.chainedIn, depth > 0);
         break;
       }
-      budget -= remaining;
+      budget -= remaining / speedBoost;
       this.finish(a);
+      chained = true;
     }
     this.resolveIdleWaiters();
   }
@@ -121,7 +138,7 @@ export class TurnAnimator {
     this.abort();
   }
 
-  private startNext(): boolean {
+  private startNext(chainedIn = false): boolean {
     const depth = this.controller.pendingCount;
     const token = this.controller.takeNextToken();
     if (!token) return false;
@@ -137,6 +154,7 @@ export class TurnAnimator {
       axis: spec.axis,
       angle: (spec.quarterTurns * Math.PI) / 2,
       duration: turnDuration(spec.quarterTurns, depth),
+      chainedIn,
       elapsed: 0,
     };
     return true;

@@ -53,6 +53,7 @@ export class LessonPanel {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'lesson-item';
+        b.textContent = lesson.title;
         b.addEventListener('click', () => {
           handlers.onSelect(lesson.id);
           b.blur();
@@ -84,6 +85,7 @@ export class LessonPanel {
   render(view: LessonView, completed: ReadonlySet<string>): void {
     this.updateList(view.lesson?.id ?? null, completed);
     const lesson = view.lesson;
+    this.list.hidden = Boolean(lesson);
     this.player.hidden = !lesson;
     if (!lesson) return;
 
@@ -135,8 +137,6 @@ export class LessonPanel {
 
   private updateList(activeId: string | null, completed: ReadonlySet<string>): void {
     for (const [id, b] of this.lessonButtons) {
-      const l = this.lessons.find((x) => x.id === id)!;
-      b.textContent = `${completed.has(id) ? '\u2713 ' : ''}${l.title}`;
       b.classList.toggle('active', id === activeId);
       b.classList.toggle('done', completed.has(id));
     }

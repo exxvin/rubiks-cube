@@ -6,40 +6,51 @@
     <title>Rubik's Cube Learning App</title>
   </head>
   <body>
-    <div id="layout">
-      <main id="app">
-        <button id="btn-sidebar-toggle" type="button" class="secondary small sidebar-toggle" aria-expanded="true" title="Toggle sidebar">
-          Hide panel
-        </button>
-      </main>
-      <aside id="sidebar">
-        <section class="panel" id="lesson-panel">
-          <h2>Lessons</h2>
-          <div id="lesson-list"></div>
-          <div id="lesson-player" hidden>
-            <div class="row between">
-              <strong id="lesson-title"></strong>
-              <button id="btn-lesson-exit" type="button" class="secondary small">Exit</button>
+    <div id="shell">
+      <header id="topbar">
+        <div class="topbar-left">
+          <button id="btn-sidebar-toggle" type="button" class="secondary small" aria-expanded="true" title="Toggle sidebar">
+            Hide panel
+          </button>
+          <span class="brand">3x3 Rubik's Cube</span>
+        </div>
+        <div class="topbar-right">
+          <button id="btn-camera-reset" type="button" class="secondary small" title="Reset camera (Space)">Reset view</button>
+          <button id="btn-onscreen-keys" type="button" class="secondary small" aria-pressed="true">Hide keys</button>
+          <button id="btn-keybinds-open" type="button" class="secondary small">Keybinds</button>
+        </div>
+      </header>
+      <div id="layout">
+        <aside id="sidebar">
+          <section class="panel" id="lesson-panel">
+            <h2>Lessons</h2>
+            <div id="lesson-list"></div>
+            <div id="lesson-player" hidden>
+              <div class="row between">
+                <strong id="lesson-title"></strong>
+                <button id="btn-lesson-exit" type="button" class="secondary small">All lessons</button>
+              </div>
+              <p id="lesson-prereq" class="label"></p>
+              <div class="lesson-controls">
+                <div class="row">
+                  <button id="btn-lesson-prev" type="button" class="secondary">Prev</button>
+                  <button id="btn-lesson-next" type="button">Next</button>
+                </div>
+                <div class="row">
+                  <button id="btn-lesson-play" type="button" class="secondary">Auto-play</button>
+                  <button id="btn-lesson-repeat" type="button" class="secondary">Repeat</button>
+                </div>
+                <div class="row">
+                  <button id="btn-lesson-practice" type="button">Your turn</button>
+                  <label class="check"><input id="chk-lesson-hints" type="checkbox" checked /> Hints</label>
+                </div>
+              </div>
+              <div id="lesson-tape" class="tape"></div>
+              <p id="lesson-explanation" class="explanation"></p>
+              <p id="lesson-feedback" class="feedback" role="status"></p>
+              <p id="lesson-progress" class="label"></p>
             </div>
-            <p id="lesson-prereq" class="label"></p>
-            <div id="lesson-tape" class="tape"></div>
-            <p id="lesson-explanation" class="explanation"></p>
-            <div class="row">
-              <button id="btn-lesson-prev" type="button" class="secondary">Prev</button>
-              <button id="btn-lesson-next" type="button">Next</button>
-            </div>
-            <div class="row">
-              <button id="btn-lesson-play" type="button" class="secondary">Auto-play</button>
-              <button id="btn-lesson-repeat" type="button" class="secondary">Repeat</button>
-            </div>
-            <div class="row">
-              <button id="btn-lesson-practice" type="button">Your turn</button>
-              <label class="check"><input id="chk-lesson-hints" type="checkbox" checked /> Hints</label>
-            </div>
-            <p id="lesson-feedback" class="feedback" role="status"></p>
-            <p id="lesson-progress" class="label"></p>
-          </div>
-        </section>
+          </section>
 
         <section class="panel" id="solver-panel">
           <h2>Solver <span id="solver-badge" class="badge initializing">starting&hellip;</span></h2>
@@ -94,11 +105,15 @@
           </dl>
         </section>
 
-        <div class="row between">
           <p class="tips">Drag to orbit, scroll to zoom. Space resets camera, Backspace undoes, Shift for half turn.</p>
-          <button id="btn-keybinds-open" type="button" class="secondary small">Keybinds</button>
-        </div>
-      </aside>
+        </aside>
+        <main id="app">
+          <div id="onscreen-keybinds" aria-label="On-screen keybinds">
+            <div id="onscreen-keybinds-grid" class="osk-grid"></div>
+            <div class="osk-meta">Shift + key = half turn &middot; Backspace = undo &middot; Space = reset view &middot; Drag = orbit</div>
+          </div>
+        </main>
+      </div>
     </div>
 
     <div id="keybind-drawer" class="drawer-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="keybind-title">
