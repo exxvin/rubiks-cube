@@ -48,3 +48,10 @@ button:disabled { opacity: 0.4; cursor: default; filter: none; }
 .tape .tok.next { outline: 1px dashed var(--accent); color: var(--text); }
 .explanation { font-size: 0.9rem; line-height: 1.45; margin: 8px 0; min-height: 4.5em; }
 .check { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; color: var(--muted); }
+
+/* solver */
+.badge { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.03em; padding: 2px 8px; border-radius: 999px; margin-left: 6px; text-transform: none; vertical-align: middle; }
+.badge.initializing { background: #4a4320; color: #ffd866; }
+.badge.ready { background: #1d4a31; color: var(--good); }
+.badge.error { background: #55231f; color: var(--bad); }
+#solver-message { min-height: 1.2em; }

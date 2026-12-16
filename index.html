@@ -37,6 +37,27 @@
           </div>
         </section>
 
+        <section class="panel" id="solver-panel">
+          <h2>Solver <span id="solver-badge" class="badge initializing">starting&hellip;</span></h2>
+          <div class="row">
+            <button id="btn-solve" type="button" disabled>Solve</button>
+            <button id="btn-solver-retry" type="button" class="secondary" hidden>Retry</button>
+          </div>
+          <p id="solver-message" class="label"></p>
+          <div id="solver-tape" class="tape"></div>
+          <div class="row">
+            <button id="btn-sol-back" type="button" class="secondary" disabled>Step back</button>
+            <button id="btn-sol-play" type="button" disabled>Play</button>
+            <button id="btn-sol-fwd" type="button" class="secondary" disabled>Step</button>
+          </div>
+          <div class="row">
+            <label for="sol-speed" class="label">Speed</label>
+            <select id="sol-speed"></select>
+            <button id="btn-sol-clear" type="button" class="secondary small" disabled>Clear</button>
+          </div>
+          <p id="solver-progress" class="label"></p>
+        </section>
+
         <section class="panel" id="scramble-panel">
           <h2>Scramble</h2>
           <div class="row">

@@ -12,6 +12,9 @@ import { LessonPanel } from './ui/LessonPanel';
 import { LESSONS, getLesson } from './lessons/curriculum';
 import { LessonPlayer } from './lessons/LessonPlayer';
 import { parseHomeKey } from './lessons/masks';
+import { SolverClient } from './solver/SolverClient';
+import { SolutionPlayer } from './solver/SolutionPlayer';
+import { SolverPanel } from './ui/SolverPanel';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
@@ -27,6 +30,14 @@ try {
   scene.addFrameListener((dt) => animator.update(dt));
   const drill = new NotationDrill();
   const lessons = new LessonPlayer(controller, { waitIdle: () => animator.whenIdle() });
+
+  // The solver builds its tables in a Web Worker so the 3D view never freezes.
+  const solver = new SolverClient(() => new Worker(new URL('./solver/solver.worker.ts', import.meta.url), { type: 'module' }));
+  const solution = new SolutionPlayer(controller, { waitIdle: () => animator.whenIdle() });
+  let solving = false;
+  let solverMessage = '';
+  const renderSolver = () =>
+    solverPanel.render({ status: solver.status, error: solver.error, solving, message: solverMessage, solution: solution.view });
 
   /** Shows the lesson's mask and the layer being turned (pieces keep their state wherever they travel). */
   const applyLessonStates = () => {
@@ -85,6 +96,54 @@ try {
       if (drill.active) startDrill(level);
     },
   });
+
+  const solverPanel = new SolverPanel({
+    async onSolve() {
+      if (solver.status !== 'ready' || solving) return;
+      lessons.exit();
+      if (drill.active) stopDrill();
+      solution.stopAndClear({ snap: false });
+      const snapshot = controller.state.clone();
+      solving = true;
+      solverMessage = 'Solving\u2026';
+      renderSolver();
+      try {
+        const moves = await solver.solve(snapshot.toFaceletString());
+        if (!controller.state.equals(snapshot)) {
+          solverMessage = 'The cube changed while solving. Press Solve again.';
+        } else {
+          solution.load(moves);
+          solverMessage = moves.length === 0 ? 'The cube is already solved.' : `Solution found: ${moves.length} moves.`;
+        }
+      } catch (err) {
+        solverMessage = err instanceof Error ? err.message : String(err);
+      } finally {
+        solving = false;
+        renderSolver();
+      }
+    },
+    onRetry() {
+      solverMessage = '';
+      solver.restart();
+    },
+    onStepBack: () => solution.stepBackward(),
+    onPlayPause: () => solution.playPause(),
+    onStepForward: () => solution.stepForward(),
+    onClear() {
+      solverMessage = '';
+      solution.stopAndClear();
+    },
+    onSpeed: (speed) => solution.setSpeed(speed),
+  });
+  solver.onStatus(renderSolver);
+  let hadSolution = false;
+  solution.subscribe(() => {
+    // the solution was dropped because the cube changed: its message no longer applies
+    if (hadSolution && !solution.hasSolution) solverMessage = '';
+    hadSolution = solution.hasSolution;
+    renderSolver();
+  });
+  renderSolver();
 
   const lessonPanel = new LessonPanel(LESSONS, {
     onSelect(id) {
@@ -148,6 +207,8 @@ try {
       scene,
       controller,
       animator,
+      solver,
+      solution,
       async stress(text: string, times: number) {
         const alg = parseAlgorithm(text);
         animator.timeScale = 50;
@@ -176,6 +237,8 @@ declare global {
       scene: CubeScene;
       controller: MoveController;
       animator: TurnAnimator;
+      solver: SolverClient;
+      solution: SolutionPlayer;
       stress(text: string, times: number): Promise<Record<string, unknown>>;
     };
   }
