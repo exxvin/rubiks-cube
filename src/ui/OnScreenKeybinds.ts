@@ -2,16 +2,11 @@
 
 import { OUTER_MOVES, moveToString, parseMove, type Move } from '../engine/Notation';
 import { keyLabelForMove } from '../input/keybinds';
+import { click, el } from './dom';
 
 export interface OnScreenKeybindsHandlers {
   getKeybinds(): Readonly<Record<string, string>>;
   onMove(move: Move): void;
-}
-
-function el<T extends HTMLElement>(id: string): T {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`Missing element #${id} in index.html`);
-  return node as T;
 }
 
 export class OnScreenKeybinds {
@@ -22,10 +17,7 @@ export class OnScreenKeybinds {
 
   constructor(handlers: OnScreenKeybindsHandlers) {
     this.handlers = handlers;
-    this.toggleBtn.addEventListener('click', () => {
-      this.setVisible(Boolean(this.root.hidden));
-      this.toggleBtn.blur();
-    });
+    click('btn-onscreen-keys', () => this.setVisible(Boolean(this.root.hidden)));
     this.render();
   }
 
@@ -62,7 +54,6 @@ export class OnScreenKeybinds {
         btn.addEventListener('click', (e) => {
           const clickedMove: Move = e.shiftKey ? { base, amount: 2 } : move;
           this.handlers.onMove(clickedMove);
-          btn.blur();
         });
         this.grid.appendChild(btn);
       }

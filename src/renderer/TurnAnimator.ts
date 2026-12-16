@@ -48,6 +48,7 @@ export class TurnAnimator {
   private readonly unsubscribe: () => void;
   private active: ActiveTurn | null = null;
   private idleWaiters: Array<() => void> = [];
+  private readonly idleFns = new Set<() => void>();
 
   constructor(model: CubeModel, controller: MoveController) {
     this.model = model;
@@ -64,6 +65,7 @@ export class TurnAnimator {
 
   /** Advance the animation; call once per frame. */
   update(deltaMs: number): void {
+    const wasBusy = this.isAnimating;
     let budget = Math.min(deltaMs, MAX_FRAME_MS) * this.timeScale;
     let chained = false;
     for (; ;) {
@@ -85,6 +87,9 @@ export class TurnAnimator {
       chained = true;
     }
     this.resolveIdleWaiters();
+    if (wasBusy && !this.isAnimating) {
+      for (const fn of [...this.idleFns]) fn();
+    }
   }
 
   /** Cancels any turn in progress and puts every cubie exactly where the authoritative state says. */
@@ -96,6 +101,12 @@ export class TurnAnimator {
       cubie.quaternion.setFromRotationMatrix(matrixFromRowMajor(pose.rotation));
     }
     this.resolveIdleWaiters();
+  }
+
+  /** Subscribes to idle transitions (when the last queued turn finishes). */
+  onIdle(fn: () => void): () => void {
+    this.idleFns.add(fn);
+    return () => this.idleFns.delete(fn);
   }
 
   /** Resolves when nothing is animating and nothing is queued. */

@@ -29,7 +29,7 @@ export const FACE_COLORS: Record<FaceName, number> = {
   L: 0xff5800, // orange
 };
 
-export const DIMMED_COLOR = 0x26262a;
+export const DIMMED_COLOR = 0x737985;
 export const HIGHLIGHT_EMISSIVE_INTENSITY = 1.0;
 
 /** Rotation that turns a plane facing +Z to face each direction. */
@@ -71,6 +71,7 @@ export interface Sticker {
   readonly mesh: THREE.Mesh;
   readonly material: THREE.MeshStandardMaterial;
   readonly baseColor: number;
+  state: StickerState;
 }
 
 interface SharedAssets {
@@ -121,6 +122,8 @@ export class CubieMesh extends THREE.Group {
         metalness: 0,
         emissive: 0x000000,
         emissiveIntensity: 0,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
       });
       const mesh = new THREE.Mesh(assets.stickerGeometry, material);
       mesh.name = `sticker-${face}`;
@@ -128,13 +131,14 @@ export class CubieMesh extends THREE.Group {
       mesh.position.set(n[0] * STICKER_OFFSET, n[1] * STICKER_OFFSET, n[2] * STICKER_OFFSET);
       mesh.rotation.set(...FACE_EULER[face]);
       this.add(mesh);
-      this.stickers.set(face, { face, mesh, material, baseColor });
+      this.stickers.set(face, { face, mesh, material, baseColor, state: 'active' });
     }
   }
 
   setStickerState(face: FaceName, state: StickerState): void {
     const s = this.stickers.get(face);
     if (!s) throw new Error(`Cubie ${this.cubieId} has no ${face} sticker`);
+    s.state = state;
     switch (state) {
       case 'active':
         s.material.color.setHex(s.baseColor);
@@ -211,6 +215,15 @@ export class CubeModel extends THREE.Group {
 
   resetAllStickers(): void {
     for (const c of this.cubies) for (const face of c.stickers.keys()) c.setStickerState(face, 'active');
+  }
+
+  /** Clears temporary highlights without disturbing dimmed lesson masks. */
+  clearHighlights(): void {
+    for (const c of this.cubies) {
+      for (const [face, sticker] of c.stickers) {
+        if (sticker.state === 'highlighted') c.setStickerState(face, 'active');
+      }
+    }
   }
 
   dispose(): void {

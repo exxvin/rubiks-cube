@@ -3,7 +3,7 @@
 
 import { CubeState } from '../engine/CubeState';
 import type { MoveController } from '../engine/MoveController';
-import { invertMove, type Move } from '../engine/Notation';
+import { invertMove, sameMove, type Move } from '../engine/Notation';
 
 export const SPEEDS = [0.5, 1, 2, 4] as const;
 
@@ -24,8 +24,6 @@ export interface SolutionPlayerDeps {
   /** Pause between moves at speed 1 (default 500 ms). */
   baseIntervalMs?: number;
 }
-
-const sameMove = (a: Move, b: Move) => a.base === b.base && a.amount === b.amount;
 
 export class SolutionPlayer {
   private readonly controller: MoveController;

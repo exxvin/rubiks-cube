@@ -1,4 +1,4 @@
-// Versioned localStorage persistence (schemaVersion: 1) with safe validation and fallback.
+// Versioned localStorage persistence with safe migration, validation, and fallback.
 // Pure TypeScript: accepts an optional StorageLike interface so it can be unit-tested without a browser.
 
 import { CubeState } from '../engine/CubeState';
@@ -6,7 +6,7 @@ import { parseMove } from '../engine/Notation';
 import { DEFAULT_KEYBINDS } from '../input/keybinds';
 
 export const STORAGE_KEY = 'rubiks-cube-app';
-export const SCHEMA_VERSION = 1 as const;
+export const SCHEMA_VERSION = 2 as const;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -20,6 +20,8 @@ export interface PersistedState {
   keybinds: Record<string, string>;
   lastCubeFacelets: string | null;
   sidebarCollapsed: boolean;
+  activeLessonId: string | null;
+  activeLessonStep: number;
 }
 
 export function defaultPersistedState(): PersistedState {
@@ -30,6 +32,8 @@ export function defaultPersistedState(): PersistedState {
     keybinds: { ...DEFAULT_KEYBINDS },
     lastCubeFacelets: null,
     sidebarCollapsed: false,
+    activeLessonId: null,
+    activeLessonStep: 0,
   };
 }
 
@@ -57,7 +61,16 @@ function sanitizeKeybinds(raw: unknown): Record<string, string> {
       // ignore invalid move tokens
     }
   }
-  return Object.keys(out).length > 0 ? out : { ...DEFAULT_KEYBINDS };
+  if (Object.keys(out).length === 0) return { ...DEFAULT_KEYBINDS };
+
+  // Merge in any new default bindings whose key code and move token are not already used.
+  for (const [code, token] of Object.entries(DEFAULT_KEYBINDS)) {
+    if (!(code in out) && !seenTokens.has(token)) {
+      out[code] = token;
+      seenTokens.add(token);
+    }
+  }
+  return out;
 }
 
 function sanitizeFacelets(raw: unknown): string | null {
@@ -92,8 +105,8 @@ export function loadPersistedState(storage: StorageLike | null = getDefaultStora
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
   const obj = parsed as Record<string, unknown>;
 
-  // Safe migration/fallback if schema version changes
-  if (obj.schemaVersion !== SCHEMA_VERSION) {
+  // Support migrating v1 -> v2; unknown future versions fall back safely.
+  if (obj.schemaVersion !== 1 && obj.schemaVersion !== SCHEMA_VERSION) {
     return fallback;
   }
 
@@ -106,6 +119,12 @@ export function loadPersistedState(storage: StorageLike | null = getDefaultStora
       ? Math.floor(obj.drillBestStreak)
       : 0;
 
+  const activeLessonId = typeof obj.activeLessonId === 'string' && obj.activeLessonId.length > 0 ? obj.activeLessonId : null;
+  const activeLessonStep =
+    typeof obj.activeLessonStep === 'number' && Number.isFinite(obj.activeLessonStep) && obj.activeLessonStep >= 0
+      ? Math.floor(obj.activeLessonStep)
+      : 0;
+
   return {
     schemaVersion: SCHEMA_VERSION,
     completedLessonIds,
@@ -113,6 +132,8 @@ export function loadPersistedState(storage: StorageLike | null = getDefaultStora
     keybinds: sanitizeKeybinds(obj.keybinds),
     lastCubeFacelets: sanitizeFacelets(obj.lastCubeFacelets),
     sidebarCollapsed: typeof obj.sidebarCollapsed === 'boolean' ? obj.sidebarCollapsed : false,
+    activeLessonId,
+    activeLessonStep: activeLessonId ? activeLessonStep : 0,
   };
 }
 
@@ -126,6 +147,8 @@ export function savePersistedState(state: PersistedState, storage: StorageLike |
       keybinds: { ...state.keybinds },
       lastCubeFacelets: state.lastCubeFacelets,
       sidebarCollapsed: Boolean(state.sidebarCollapsed),
+      activeLessonId: state.activeLessonId,
+      activeLessonStep: Math.max(0, Math.floor(state.activeLessonStep)),
     };
     storage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {

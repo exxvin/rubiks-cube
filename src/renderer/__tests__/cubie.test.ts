@@ -83,12 +83,18 @@ describe('setStickerState / resetAllStickers', () => {
     model.setStickerState(id, 'R', 'highlighted');
     const c = model.getCubie(id);
     expect(c.stickers.get('U')!.material.color.getHex()).toBe(DIMMED_COLOR);
-    expect(DIMMED_COLOR).toBe(0x26262a);
+    expect(DIMMED_COLOR).toBe(0x737985);
     const r = c.stickers.get('R')!.material;
     expect(r.color.getHex()).toBe(FACE_COLORS.R);
     expect(r.emissive.getHex()).toBe(FACE_COLORS.R);
     expect(r.emissiveIntensity).toBeGreaterThan(0);
     expect(c.stickers.get('F')!.material.color.getHex()).toBe(FACE_COLORS.F);
+
+    model.clearHighlights();
+    expect(c.stickers.get('U')!.material.color.getHex()).toBe(DIMMED_COLOR);
+    expect(r.emissiveIntensity).toBe(0);
+    expect(c.stickers.get('R')!.state).toBe('active');
+    expect(c.stickers.get('U')!.state).toBe('dimmed');
 
     model.resetAllStickers();
     for (const cb of model.cubies) {

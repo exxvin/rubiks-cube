@@ -347,3 +347,46 @@ describe('every lesson can be completed end to end', () => {
     });
   }
 });
+
+describe('LessonPlayer QoL improvements', () => {
+  it('submitPracticeMove rejects wrong moves without enqueueing and uses remapped keybinds in hints', () => {
+    const controller = new MoveController();
+    const keybinds: Record<string, string> = { KeyZ: 'L', KeyX: "L'" };
+    const player = new LessonPlayer(controller, { getKeybinds: () => keybinds });
+    const daisy = getLesson('t2-daisy')!;
+    player.load(daisy);
+    player.startPractice();
+
+    const wrong = parseMove('U');
+    expect(player.submitPracticeMove(wrong)).toBe('wrong');
+    expect(controller.pendingCount).toBe(0);
+    expect(controller.moveHistory).toHaveLength(0);
+    expect(player.view.feedback.kind).toBe('bad');
+    expect(player.view.feedback.text).toContain('Key: Shift + Z.');
+
+    const right = daisy.solutionMoves[0];
+    expect(player.submitPracticeMove(right)).toBe('correct');
+    expect(controller.moveHistory).toHaveLength(1);
+  });
+
+  it('seekTo, replayStep, outOfSync, and resumeSync work in demo mode', () => {
+    const { controller, player } = make();
+    const daisy = getLesson('t2-daisy')!;
+    player.load(daisy);
+    player.seekTo(2);
+    expect(player.view.step).toBe(2);
+    expect(controller.state.equals(at(daisy, 2))).toBe(true);
+    expect(player.view.outOfSync).toBe(false);
+
+    player.replayStep();
+    expect(player.view.step).toBe(2);
+    expect(controller.state.equals(at(daisy, 2))).toBe(true);
+
+    controller.enqueueMove(parseMove('U'));
+    expect(player.view.outOfSync).toBe(true);
+
+    player.resumeSync();
+    expect(player.view.outOfSync).toBe(false);
+    expect(controller.state.equals(at(daisy, 2))).toBe(true);
+  });
+});

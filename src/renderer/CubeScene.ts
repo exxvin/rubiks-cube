@@ -6,6 +6,15 @@ import { CubeModel } from './CubieMesh';
 
 const DEFAULT_CAMERA_POSITION = new THREE.Vector3(4.8, 4.2, 6.0);
 
+export function isWebGLAvailable(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl')));
+  } catch {
+    return false;
+  }
+}
+
 export class CubeScene {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
@@ -17,16 +26,23 @@ export class CubeScene {
   private readonly resizeObserver: ResizeObserver;
   private readonly frameListeners = new Set<(deltaMs: number) => void>();
   private lastTime = 0;
+  private needsRender = true;
+  private contextLost = false;
+  private shouldAnimateFn: () => boolean = () => true;
+  private readonly onContextLostChange?: (lost: boolean) => void;
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, options: { onContextLostChange?: (lost: boolean) => void } = {}) {
     this.container = container;
+    this.onContextLostChange = options.onContextLostChange;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
     container.appendChild(this.renderer.domElement);
 
-    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    this.camera = new THREE.PerspectiveCamera(40, 1, 1, 100);
     this.camera.position.copy(DEFAULT_CAMERA_POSITION);
     this.camera.lookAt(0, 0, 0);
 
@@ -37,6 +53,7 @@ export class CubeScene {
     this.controls.minDistance = 6;
     this.controls.maxDistance = 16;
     this.controls.target.set(0, 0, 0);
+    this.controls.addEventListener('change', () => this.requestRender());
 
     this.scene.background = new THREE.Color(0x15161a);
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.6));
@@ -61,20 +78,45 @@ export class CubeScene {
     return () => this.frameListeners.delete(fn);
   }
 
+  /** Marks the scene dirty so the next animation frame renders. */
+  requestRender(): void {
+    this.needsRender = true;
+  }
+
+  /** Sets a predicate indicating whether continuous animation frames are needed (e.g. animator.isAnimating). */
+  setShouldAnimate(fn: () => boolean): void {
+    this.shouldAnimateFn = fn;
+  }
+
   resetCamera(): void {
     this.camera.position.copy(DEFAULT_CAMERA_POSITION);
     this.controls.target.set(0, 0, 0);
     this.controls.update();
+    this.requestRender();
   }
 
   dispose(): void {
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.controls.dispose();
     this.model.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
+
+  private readonly handleContextLost = (e: Event): void => {
+    e.preventDefault();
+    this.contextLost = true;
+    this.onContextLostChange?.(true);
+  };
+
+  private readonly handleContextRestored = (): void => {
+    this.contextLost = false;
+    this.requestRender();
+    this.onContextLostChange?.(false);
+  };
 
   private resize(): void {
     const w = Math.max(1, this.container.clientWidth);
@@ -84,13 +126,21 @@ export class CubeScene {
     this.renderer.domElement.style.height = '100%';
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.requestRender();
   }
 
   private frame(time: number): void {
+    if (this.contextLost) return;
+    const animating = this.shouldAnimateFn();
     const delta = this.lastTime === 0 ? 0 : time - this.lastTime;
     this.lastTime = time;
-    for (const fn of this.frameListeners) fn(delta);
-    this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    if (animating) {
+      for (const fn of this.frameListeners) fn(delta);
+    }
+    const controlsMoved = this.controls.update();
+    if (animating || controlsMoved || this.needsRender) {
+      this.needsRender = false;
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }

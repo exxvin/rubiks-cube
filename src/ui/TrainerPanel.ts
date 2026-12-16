@@ -3,6 +3,7 @@
 
 import { describeMove, type DrillLevel, type DrillStats } from '../lessons/DrillRunner';
 import { moveToString, type Move } from '../engine/Notation';
+import { click, el } from './dom';
 
 export interface TrainerPanelHandlers {
   onScramble(): void;
@@ -10,12 +11,6 @@ export interface TrainerPanelHandlers {
   onToggleDrill(level: DrillLevel): void;
   /** The level select changed; the owner restarts the drill if one is running. */
   onLevelChange(level: DrillLevel): void;
-}
-
-function el<T extends HTMLElement>(id: string): T {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`Missing element #${id} in index.html`);
-  return node as T;
 }
 
 export class TrainerPanel {
@@ -27,12 +22,6 @@ export class TrainerPanel {
   private readonly feedback = el<HTMLElement>('drill-feedback');
 
   constructor(handlers: TrainerPanelHandlers) {
-    // Buttons and the select give focus back to the page so cube keys (and Space) keep working.
-    const click = (id: string, fn: () => void) =>
-      el<HTMLButtonElement>(id).addEventListener('click', (e) => {
-        fn();
-        (e.currentTarget as HTMLElement).blur();
-      });
     click('btn-scramble', handlers.onScramble);
     click('btn-reset', handlers.onReset);
     click('btn-drill-toggle', () => handlers.onToggleDrill(this.selectedLevel()));
@@ -52,6 +41,7 @@ export class TrainerPanel {
 
   setDrillActive(active: boolean): void {
     this.toggle.textContent = active ? 'Stop' : 'Start';
+    this.toggle.setAttribute('aria-pressed', String(active));
     if (!active) {
       this.showTarget(null);
       this.showFeedback('none', '');

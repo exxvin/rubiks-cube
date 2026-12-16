@@ -3,7 +3,7 @@
 
 import { CubeState } from '../engine/CubeState';
 import type { MoveController } from '../engine/MoveController';
-import type { Move } from '../engine/Notation';
+import { sameMove, type Move } from '../engine/Notation';
 import { DEFAULT_KEYBINDS, keyLabelForMove } from '../input/keybinds';
 import { explanationAt, maxStep, type Lesson } from './curriculum';
 import { hintFor, homesInLayer } from './DrillRunner';
@@ -31,6 +31,8 @@ export interface LessonView {
   /** The key for nextMove, if it has one. */
   nextKey: string | null;
   unmetPrerequisites: string[];
+  /** True in demo mode when the user manually turned the cube away from the current step. */
+  outOfSync: boolean;
 }
 
 export interface LessonPlayerDeps {
@@ -43,7 +45,6 @@ export interface LessonPlayerDeps {
 }
 
 const NO_FEEDBACK: LessonFeedback = { kind: 'none', text: '' };
-const sameMove = (a: Move, b: Move) => a.base === b.base && a.amount === b.amount;
 
 export class LessonPlayer {
   private readonly controller: MoveController;
@@ -73,9 +74,9 @@ export class LessonPlayer {
     this.delay = deps.delay ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.pauseMs = deps.pauseMs ?? 350;
     this.getKeybinds = deps.getKeybinds ?? (() => DEFAULT_KEYBINDS);
-    // In practice mode the progress comes from the controller's history, so undo etc. must refresh the view.
+    // In practice mode progress comes from history; in demo mode manual turns may put the cube out of sync.
     controller.subscribe(() => {
-      if (!this.busy && this.lesson && this.mode === 'practice') this.emit();
+      if (!this.busy && this.lesson) this.emit();
     });
   }
 
@@ -90,7 +91,7 @@ export class LessonPlayer {
     if (!lesson) {
       return {
         lesson: null, mode: 'demo', step: 0, maxStep: 0, playing: false, hintsEnabled: this.hints, completed: false,
-        explanation: '', feedback: NO_FEEDBACK, nextMove: null, nextKey: null, unmetPrerequisites: [],
+        explanation: '', feedback: NO_FEEDBACK, nextMove: null, nextKey: null, unmetPrerequisites: [], outOfSync: false,
       };
     }
     const step = this.currentStep();
@@ -111,6 +112,7 @@ export class LessonPlayer {
       nextMove,
       nextKey: nextMove ? keyLabelForMove(nextMove, this.getKeybinds()) : null,
       unmetPrerequisites: lesson.prerequisites.filter((id) => !this.completed.has(id)),
+      outOfSync: this.mode === 'demo' && lesson.type !== 'concept' && !this.inSync(step),
     };
   }
 
@@ -229,6 +231,37 @@ export class LessonPlayer {
     this.restart();
   }
 
+  /** Jumps to a specific step in demo mode. */
+  seekTo(step: number): void {
+    const lesson = this.lesson;
+    if (!lesson || this.mode !== 'demo') return;
+    this.stopPlaying();
+    const clamped = Math.max(0, Math.min(maxStep(lesson), step));
+    this.demoStep = clamped;
+    this.feedback = NO_FEEDBACK;
+    if (lesson.type !== 'concept') this.syncTo(clamped);
+    else if (clamped === maxStep(lesson)) this.complete(lesson);
+    this.emit();
+  }
+
+  /** Replays the most recently demonstrated move. */
+  replayStep(): void {
+    const lesson = this.lesson;
+    if (!lesson || this.mode !== 'demo' || lesson.type === 'concept' || this.demoStep === 0) return;
+    this.stopPlaying();
+    this.previous();
+    this.next();
+  }
+
+  /** Re-aligns the cube to the current demo step after manual turns. */
+  resumeSync(): void {
+    const lesson = this.lesson;
+    if (!lesson || this.mode !== 'demo' || lesson.type === 'concept') return;
+    this.syncTo(this.demoStep);
+    this.feedback = NO_FEEDBACK;
+    this.emit();
+  }
+
   // ---------- practice ("Your turn") ----------
 
   startPractice(): void {
@@ -257,6 +290,26 @@ export class LessonPlayer {
   }
 
   /**
+   * Checks a practice move BEFORE enqueueing it on the controller.
+   * Correct moves are enqueued; wrong moves are rejected without turning the cube.
+   */
+  submitPracticeMove(move: Move): 'correct' | 'wrong' | 'ignored' {
+    const lesson = this.lesson;
+    if (!lesson || this.mode !== 'practice') return 'ignored';
+    const idx = this.controller.moveHistory.length;
+    const expected = lesson.solutionMoves[idx];
+    if (expected && sameMove(expected, move)) {
+      this.busy = true;
+      this.controller.enqueueMove(move);
+      this.busy = false;
+      this.recordCorrectMove(lesson, idx);
+      return 'correct';
+    }
+    this.recordWrongMove(lesson, idx, move);
+    return 'wrong';
+  }
+
+  /**
    * Call right after a key press has been enqueued on the controller.  Correct moves stay; a wrong move
    * is shown and then taken back so the cube stays on the lesson's path.
    */
@@ -267,15 +320,7 @@ export class LessonPlayer {
     const expected = lesson.solutionMoves[idx];
 
     if (expected && sameMove(expected, move)) {
-      if (idx + 1 === lesson.solutionMoves.length) {
-        if (this.controller.state.equals(this.expectedState(lesson.solutionMoves.length))) {
-          this.feedback = { kind: 'ok', text: 'Lesson complete!' };
-          this.complete(lesson);
-        }
-      } else {
-        this.feedback = { kind: 'ok', text: `Correct! ${idx + 1} of ${lesson.solutionMoves.length}.` };
-      }
-      this.emit();
+      this.recordCorrectMove(lesson, idx);
       return 'correct';
     }
 
@@ -283,11 +328,28 @@ export class LessonPlayer {
     this.busy = true;
     this.controller.undo();
     this.busy = false;
+    this.recordWrongMove(lesson, idx, move);
+    return 'wrong';
+  }
+
+  private recordCorrectMove(lesson: Lesson, idx: number): void {
+    if (idx + 1 === lesson.solutionMoves.length) {
+      if (this.controller.state.equals(this.expectedState(lesson.solutionMoves.length))) {
+        this.feedback = { kind: 'ok', text: 'Lesson complete!' };
+        this.complete(lesson);
+      }
+    } else {
+      this.feedback = { kind: 'ok', text: `Correct! ${idx + 1} of ${lesson.solutionMoves.length}.` };
+    }
+    this.emit();
+  }
+
+  private recordWrongMove(lesson: Lesson, idx: number, move: Move): void {
     const target = lesson.solutionMoves[idx] ?? null;
     if (!this.hints || !target) {
-      this.feedback = { kind: 'bad', text: 'Not quite. That move was taken back; try again.' };
+      this.feedback = { kind: 'bad', text: 'Not quite. Try again.' };
     } else {
-      const key = keyLabelForMove(target);
+      const key = keyLabelForMove(target, this.getKeybinds());
       const strategy = lesson.hints.length ? lesson.hints[Math.min(this.mistakes, lesson.hints.length - 1)] : '';
       this.feedback = {
         kind: 'bad',
@@ -296,7 +358,6 @@ export class LessonPlayer {
     }
     this.mistakes++;
     this.emit();
-    return 'wrong';
   }
 
   // ---------- internals ----------

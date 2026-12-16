@@ -82,6 +82,10 @@ export function algorithmToString(moves: readonly Move[]): string {
   return moves.map(moveToString).join(' ');
 }
 
+export function sameMove(a: Move, b: Move): boolean {
+  return a.base === b.base && a.amount === b.amount;
+}
+
 export function invertMove(move: Move): Move {
   return { base: move.base, amount: move.amount === 2 ? 2 : ((-move.amount) as MoveAmount) };
 }

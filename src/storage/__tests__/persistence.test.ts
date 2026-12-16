@@ -41,17 +41,43 @@ describe('versioned localStorage persistence', () => {
         keybinds: customBinds,
         lastCubeFacelets: cube.toFaceletString(),
         sidebarCollapsed: true,
+        activeLessonId: 't2-daisy',
+        activeLessonStep: 3,
       },
       store,
     );
 
     const loaded = loadPersistedState(store);
-    expect(loaded.schemaVersion).toBe(1);
+    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
     expect(loaded.completedLessonIds).toEqual(['t1-anatomy', 't3-2look-oll-edges']);
     expect(loaded.drillBestStreak).toBe(14);
     expect(loaded.keybinds.KeyZ).toBe('R');
     expect(loaded.lastCubeFacelets).toBe(cube.toFaceletString());
     expect(loaded.sidebarCollapsed).toBe(true);
+    expect(loaded.activeLessonId).toBe('t2-daisy');
+    expect(loaded.activeLessonStep).toBe(3);
+  });
+
+  it('migrates schemaVersion 1 without wiping progress and merges missing default keybinds', () => {
+    const store = memoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        schemaVersion: 1,
+        completedLessonIds: ['t1-anatomy'],
+        drillBestStreak: 7,
+        keybinds: { KeyZ: 'R' },
+        sidebarCollapsed: false,
+      }),
+    });
+    const loaded = loadPersistedState(store);
+    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(loaded.completedLessonIds).toEqual(['t1-anatomy']);
+    expect(loaded.drillBestStreak).toBe(7);
+    expect(loaded.keybinds.KeyZ).toBe('R');
+    // Unconflicting defaults are merged in; KeyI (default R) is skipped because R is already bound to KeyZ
+    expect(loaded.keybinds.KeyJ).toBe('U');
+    expect(loaded.keybinds.KeyI).toBeUndefined();
+    expect(loaded.activeLessonId).toBeNull();
+    expect(loaded.activeLessonStep).toBe(0);
   });
 
   it('falls back safely on corrupted JSON or mismatched schemaVersion', () => {

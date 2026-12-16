@@ -10,17 +10,12 @@ import {
   type MoveBase,
 } from '../engine/Notation';
 import { codeLabel, findKeybindConflict, keyLabelForMove, rebindMove } from '../input/keybinds';
+import { click, el } from './dom';
 
 export interface KeybindPanelHandlers {
   getKeybinds(): Readonly<Record<string, string>>;
   onChange(next: Record<string, string>): void;
   onReset(): void;
-}
-
-function el<T extends HTMLElement>(id: string): T {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`Missing element #${id} in index.html`);
-  return node as T;
 }
 
 const RESERVED_CODES = new Set([
@@ -50,19 +45,15 @@ export class KeybindPanel {
   private readonly list = el<HTMLElement>('keybind-list');
   private readonly warning = el<HTMLElement>('keybind-warning');
   private readonly confirmBtn = el<HTMLButtonElement>('btn-keybinds-confirm');
+  private readonly closeBtn = el<HTMLButtonElement>('btn-keybinds-close');
   private readonly handlers: KeybindPanelHandlers;
 
   private listeningToken: string | null = null;
   private pendingConflict: { token: string; code: string; conflictToken: string } | null = null;
+  private returnFocusTo: HTMLElement | null = null;
 
   constructor(handlers: KeybindPanelHandlers) {
     this.handlers = handlers;
-
-    const click = (id: string, fn: () => void) =>
-      el<HTMLButtonElement>(id).addEventListener('click', (e) => {
-        fn();
-        (e.currentTarget as HTMLElement).blur();
-      });
 
     click('btn-keybinds-open', () => this.open());
     click('btn-keybinds-close', () => this.close());
@@ -87,6 +78,21 @@ export class KeybindPanel {
 
     window.addEventListener('keydown', (e) => {
       if (this.drawer.hidden) return;
+      if (e.code === 'Tab' && !this.listeningToken) {
+        const focusables = [...this.drawer.querySelectorAll<HTMLElement>('button:not([hidden]):not(:disabled)')];
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
       if (e.code === 'Escape') {
         e.preventDefault();
         if (this.listeningToken || this.pendingConflict) {
@@ -139,14 +145,18 @@ export class KeybindPanel {
   }
 
   open(): void {
+    this.returnFocusTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.drawer.hidden = false;
     this.cancelListening();
     this.render();
+    this.closeBtn.focus();
   }
 
   close(): void {
     this.cancelListening();
     this.drawer.hidden = true;
+    this.returnFocusTo?.focus();
+    this.returnFocusTo = null;
   }
 
   private cancelListening(): void {
@@ -207,7 +217,6 @@ export class KeybindPanel {
             this.clearWarning();
             this.listeningToken = isListening ? null : token;
             this.render();
-            btn.blur();
           });
 
           row.append(moveSpan, btn);

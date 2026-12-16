@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { MoveController } from '../../engine/MoveController';
 import { ALL_AMOUNTS, ALL_MOVE_BASES, parseAlgorithm, type Move } from '../../engine/Notation';
-import { CubeModel } from '../CubieMesh';
+import { cubieId, CubeModel } from '../CubieMesh';
+import { homesInLayer } from '../../lessons/DrillRunner';
 import { BASE_TURN_MS, MIN_TURN_MS, TurnAnimator, turnDuration } from '../TurnAnimator';
 
 function mulberry32(seed: number) {
@@ -172,6 +173,41 @@ describe('TurnAnimator', () => {
         expect(c.position.toArray()).toEqual([...c.home]);
         expect(Math.abs(c.quaternion.w)).toBeCloseTo(1, 12);
       }
+    }
+  });
+
+  it('view-clock highlight sync: no stale highlight mid-animation, exact layer on idle', () => {
+    const { animator, controller, model } = setup();
+    const target = parseAlgorithm('R')[0];
+    const repaint = () => {
+      model.resetAllStickers();
+      for (const home of homesInLayer(controller.state, target)) {
+        model.setCubieStickers(cubieId(...home), 'highlighted');
+      }
+    };
+    animator.onIdle(repaint);
+    controller.subscribe((e) => {
+      if (e === 'snap') repaint();
+      else if (e === 'enqueue') model.clearHighlights();
+    });
+
+    repaint();
+    controller.enqueueMoves(parseAlgorithm("R U R'"));
+
+    const hasHighlighted = () =>
+      model.cubies.some((c) => [...c.stickers.values()].some((s) => s.state === 'highlighted'));
+
+    expect(hasHighlighted()).toBe(false);
+    animator.update(80);
+    expect(hasHighlighted()).toBe(false);
+    animator.update(130);
+    expect(hasHighlighted()).toBe(false);
+
+    runToIdle(animator);
+    const highlighted = model.cubies.filter((c) => [...c.stickers.values()].some((s) => s.state === 'highlighted'));
+    expect(highlighted).toHaveLength(9);
+    for (const c of highlighted) {
+      expect(Math.round(c.position.x)).toBe(1);
     }
   });
 });
