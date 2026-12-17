@@ -97,7 +97,8 @@ export class TurnAnimator {
     this.abort();
     for (const pose of this.controller.state.cubiePoses()) {
       const cubie = this.model.getCubie(cubieId(...pose.home));
-      cubie.position.set(...pose.position);
+      const scale = this.model.gridScale;
+      cubie.position.set(pose.position[0] * scale, pose.position[1] * scale, pose.position[2] * scale);
       cubie.quaternion.setFromRotationMatrix(matrixFromRowMajor(pose.rotation));
     }
     this.resolveIdleWaiters();
@@ -123,7 +124,9 @@ export class TurnAnimator {
     const m = new THREE.Matrix4();
     for (const pose of this.controller.state.cubiePoses()) {
       const cubie = this.model.getCubie(cubieId(...pose.home));
-      for (let i = 0; i < 3; i++) maxPositionError = Math.max(maxPositionError, Math.abs(cubie.position.getComponent(i) - pose.position[i]));
+      for (let i = 0; i < 3; i++) {
+        maxPositionError = Math.max(maxPositionError, Math.abs(cubie.position.getComponent(i) - pose.position[i] * this.model.gridScale));
+      }
       m.makeRotationFromQuaternion(cubie.quaternion);
       const isCenter = pose.home.filter((v) => v !== 0).length === 1;
       if (isCenter) {
@@ -154,7 +157,9 @@ export class TurnAnimator {
     const token = this.controller.takeNextToken();
     if (!token) return false;
     const spec = getTurnSpec(token.move);
-    const cubies = this.model.cubies.filter((c) => spec.layers.includes(Math.round(c.position[spec.axis])));
+    const cubies = this.model.cubies.filter((c) =>
+      spec.layers.includes(Math.round(c.position[spec.axis] / this.model.gridScale)),
+    );
     const pivot = new THREE.Group();
     this.model.add(pivot);
     for (const c of cubies) pivot.attach(c);
@@ -176,7 +181,7 @@ export class TurnAnimator {
     a.pivot.updateMatrixWorld(true);
     for (const c of a.cubies) {
       this.model.attach(c);
-      snapTransform(c);
+      snapTransform(c, this.model.gridScale);
     }
     this.model.remove(a.pivot);
     this.active = null;
@@ -203,8 +208,12 @@ function matrixFromRowMajor(r: readonly number[]): THREE.Matrix4 {
 }
 
 /** Position to exact integers, orientation to an exact multiple of 90 degrees. */
-function snapTransform(c: CubieMesh): void {
-  c.position.set(Math.round(c.position.x) + 0, Math.round(c.position.y) + 0, Math.round(c.position.z) + 0);
+function snapTransform(c: CubieMesh, gridScale: number): void {
+  c.position.set(
+    Math.round(c.position.x / gridScale) * gridScale + 0,
+    Math.round(c.position.y / gridScale) * gridScale + 0,
+    Math.round(c.position.z / gridScale) * gridScale + 0,
+  );
   const m = new THREE.Matrix4().makeRotationFromQuaternion(c.quaternion);
   for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) m.elements[i] = Math.round(m.elements[i]) + 0;
   c.quaternion.setFromRotationMatrix(m);

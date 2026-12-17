@@ -353,6 +353,14 @@ export class CubeState {
     return isPermutation(this.centers, 6) && this.toFaceletString() === SOLVED_FACELETS;
   }
 
+  /** All eight corners are solved; edge and centre state is irrelevant on a Pocket Cube. */
+  isPocketSolved(): boolean {
+    const facelets = this.toFaceletString();
+    return CORNER_FACELETS.every((corner) =>
+      corner.every((facelet) => facelets[facelet] === FACE_LETTERS[Math.floor(facelet / 9)]),
+    );
+  }
+
   /**
    * 54-character URFDLB facelet string.  By default colours are relabelled by where each centre
    * currently sits, so a cube that has been rotated (x/y/z) or had slices turned is reported in the

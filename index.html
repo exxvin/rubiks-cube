@@ -20,6 +20,13 @@
           Hide panel
         </button>
         <span class="brand">3x3 Rubik's Cube</span>
+        <label class="puzzle-size-control" for="puzzle-size">
+          Size
+          <select id="puzzle-size" aria-label="Cube size">
+            <option value="3x3">3x3</option>
+            <option value="2x2">2x2</option>
+          </select>
+        </label>
       </div>
       <div class="topbar-right">
         <button id="btn-camera-reset" type="button" class="secondary small" title="Reset camera (Space)">Reset
@@ -83,7 +90,7 @@
             <button id="btn-scramble" type="button">Scramble</button>
             <button id="btn-reset" type="button" class="secondary">Reset cube</button>
           </div>
-          <p class="label">Random-move scramble (20 moves, applied to a solved cube)</p>
+          <p id="scramble-description" class="label">Random-move scramble (20 moves, applied to a solved cube)</p>
           <code id="scramble-text">none yet</code>
         </section>
 
@@ -97,6 +104,7 @@
               <option value="all">+ wide turns (all)</option>
             </select>
           </div>
+          <p id="drill-size-note" class="label" hidden>Pocket Cube mode supports face turns only.</p>
           <button id="btn-drill-toggle" type="button" aria-pressed="false">Start</button>
           <div id="drill-target" class="target" aria-live="polite">&ndash;</div>
           <p id="drill-desc" class="desc"></p>

@@ -52,6 +52,28 @@ describe('TurnAnimator', () => {
     expect(model.children).toHaveLength(27); // 26 cubies + core
   });
 
+  it('renders eight scaled corner cubies and animates face turns in 2x2 mode', () => {
+    const { animator, controller, model } = setup();
+    model.setPuzzleSize('2x2');
+    animator.snapToState();
+
+    const visible = model.cubies.filter((c) => c.visible);
+    expect(visible).toHaveLength(8);
+    expect(visible.every((c) => c.stickers.size === 3)).toBe(true);
+    expect(visible.every((c) => c.position.toArray().every((v) => Math.abs(v) === 0.5))).toBe(true);
+    expect(animator.verify().ok).toBe(true);
+
+    controller.enqueueMoves(parseAlgorithm("R U2 F' D L2 B"));
+    runToIdle(animator);
+    expect(animator.verify().ok).toBe(true);
+    expect(controller.state.isPocketSolved()).toBe(false);
+
+    model.setPuzzleSize('3x3');
+    animator.snapToState();
+    expect(model.cubies.every((c) => c.visible)).toBe(true);
+    expect(animator.verify().ok).toBe(true);
+  });
+
   it('every move type, every amount: meshes end exactly where the state says', () => {
     for (const base of ALL_MOVE_BASES) {
       for (const amount of ALL_AMOUNTS) {

@@ -1,10 +1,10 @@
 import './style.css';
 import { CubeScene, isWebGLAvailable } from './renderer/CubeScene';
 import { TurnAnimator } from './renderer/TurnAnimator';
-import { cubieId } from './renderer/CubieMesh';
+import { cubieId, type PuzzleSize } from './renderer/CubieMesh';
 import { CubeState } from './engine/CubeState';
 import { MoveController } from './engine/MoveController';
-import { algorithmToString, moveToString, parseAlgorithm, type Move } from './engine/Notation';
+import { algorithmToString, moveToString, OUTER_MOVES, parseAlgorithm, type Move } from './engine/Notation';
 import { DEFAULT_SCRAMBLE_LENGTH, generateScramble } from './engine/Scrambler';
 import { NotationDrill, homesInLayer } from './lessons/DrillRunner';
 import { DEFAULT_KEYBINDS, keyLabelForMove, moveFromKeyEvent } from './input/keybinds';
@@ -42,6 +42,8 @@ if (!isWebGLAvailable()) {
     const layout = document.getElementById('layout')!;
     const sidebar = document.getElementById('sidebar') as HTMLElement;
     const sidebarToggle = document.getElementById('btn-sidebar-toggle') as HTMLButtonElement;
+    let puzzleSize: PuzzleSize = '3x3';
+    let activeTab: 'learn' | 'practice' | 'solve' = 'learn';
     const applySidebarState = (collapsed: boolean) => {
       layout.classList.toggle('collapsed', collapsed);
       sidebar.inert = collapsed;
@@ -54,6 +56,8 @@ if (!isWebGLAvailable()) {
     const tabButtons = [...document.querySelectorAll<HTMLButtonElement>('.tab-btn[data-tab]')];
     const tabPanes = [...document.querySelectorAll<HTMLElement>('[data-pane]')];
     const setActiveTab = (tab: 'learn' | 'practice' | 'solve') => {
+      if (puzzleSize === '2x2' && tab !== 'practice') return;
+      activeTab = tab;
       for (const btn of tabButtons) btn.setAttribute('aria-selected', String(btn.dataset.tab === tab));
       for (const pane of tabPanes) pane.hidden = pane.dataset.pane !== tab;
     };
@@ -103,7 +107,8 @@ if (!isWebGLAvailable()) {
         completedLessonIds: [...lessons.completedIds],
         drillBestStreak: drill.stats.bestStreak,
         keybinds,
-        lastCubeFacelets: v.lesson || controller.state.isSolved() ? null : controller.state.toFaceletString(),
+        lastCubeFacelets:
+          v.lesson || puzzleSize === '2x2' || controller.state.isSolved() ? null : controller.state.toFaceletString(),
         sidebarCollapsed: layout.classList.contains('collapsed'),
         activeLessonId: v.lesson?.id ?? null,
         activeLessonStep: v.lesson ? v.step : 0,
@@ -236,7 +241,7 @@ if (!isWebGLAvailable()) {
       onScramble() {
         const prev = controller.state.clone();
         lessons.exit();
-        const scramble = generateScramble(DEFAULT_SCRAMBLE_LENGTH);
+        const scramble = generateScramble(puzzleSize === '2x2' ? 11 : DEFAULT_SCRAMBLE_LENGTH);
         controller.resetImmediate();
         controller.applyInstant(scramble);
         panel.setScramble(algorithmToString(scramble));
@@ -247,7 +252,7 @@ if (!isWebGLAvailable()) {
         lessons.exit();
         controller.resetImmediate();
         panel.setScramble('none yet');
-        if (!prev.isSolved()) showUndoToast('Cube reset.', prev);
+        if (!(puzzleSize === '2x2' ? prev.isPocketSolved() : prev.isSolved())) showUndoToast('Cube reset.', prev);
       },
       onToggleDrill(level) {
         if (drill.active) stopDrill();
@@ -256,6 +261,43 @@ if (!isWebGLAvailable()) {
       onLevelChange(level) {
         if (drill.active) startDrill(level);
       },
+    });
+
+    const puzzleSizeSelect = document.getElementById('puzzle-size') as HTMLSelectElement;
+    const brand = document.querySelector<HTMLElement>('.brand')!;
+    const scrambleDescription = document.getElementById('scramble-description')!;
+    const learnTab = document.getElementById('tab-learn') as HTMLButtonElement;
+    const solveTab = document.getElementById('tab-solve') as HTMLButtonElement;
+    const drillLevel = document.getElementById('drill-level') as HTMLSelectElement;
+    const drillSizeNote = document.getElementById('drill-size-note')!;
+    const nonFaceDrillOptions = [...drillLevel.querySelectorAll<HTMLOptionElement>('option:not([value="basic"])')];
+    puzzleSizeSelect.addEventListener('change', () => {
+      const nextSize: PuzzleSize = puzzleSizeSelect.value === '2x2' ? '2x2' : '3x3';
+      if (nextSize === puzzleSize) return;
+
+      lessons.exit();
+      if (drill.active) stopDrill();
+      solution.stopAndClear({ snap: false });
+      puzzleSize = nextSize;
+      learnTab.disabled = nextSize === '2x2';
+      solveTab.disabled = nextSize === '2x2';
+      for (const option of nonFaceDrillOptions) option.disabled = nextSize === '2x2';
+      drillSizeNote.hidden = nextSize !== '2x2';
+      if (nextSize === '2x2') drillLevel.value = 'basic';
+      learnTab.title = nextSize === '2x2' ? 'Lessons are available in 3x3 mode' : '';
+      solveTab.title = nextSize === '2x2' ? 'The solver is available in 3x3 mode' : '';
+      if (nextSize === '2x2' && activeTab !== 'practice') setActiveTab('practice');
+
+      controller.interruptAndClear();
+      scene.model.setPuzzleSize(nextSize);
+      animator.snapToState();
+      brand.textContent = nextSize === '2x2' ? '2x2 Pocket Cube' : "3x3 Rubik's Cube";
+      scrambleDescription.textContent =
+        nextSize === '2x2'
+          ? 'Random-move scramble (11 moves, applied to a solved cube)'
+          : 'Random-move scramble (20 moves, applied to a solved cube)';
+      panel.setScramble('none yet');
+      scene.requestRender();
     });
 
     const solverPanel = new SolverPanel({
@@ -271,7 +313,9 @@ if (!isWebGLAvailable()) {
         renderSolver();
         try {
           const moves = await solver.solve(snapshot.toFaceletString());
-          if (!controller.state.equals(snapshot)) {
+          if (puzzleSize !== '3x3') {
+            solverMessage = 'The solver is available in 3x3 mode.';
+          } else if (!controller.state.equals(snapshot)) {
             solverMessage = 'The cube changed while solving. Press Solve again.';
           } else {
             solution.load(moves);
@@ -352,6 +396,7 @@ if (!isWebGLAvailable()) {
     updateHud();
 
     const dispatchUserMove = (move: Move) => {
+      if (puzzleSize === '2x2' && !OUTER_MOVES.some((base) => base === move.base)) return;
       if (controller.pendingCount >= 10) return; // cap interactive queue depth
       const practiceResult = lessons.submitPracticeMove(move);
       if (practiceResult !== 'ignored') return; // lesson practice handled it (wrong moves don't turn)

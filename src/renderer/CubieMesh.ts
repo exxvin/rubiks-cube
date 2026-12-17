@@ -7,6 +7,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 export type FaceName = 'U' | 'D' | 'L' | 'R' | 'F' | 'B';
 export type StickerState = 'active' | 'dimmed' | 'highlighted';
+export type PuzzleSize = '2x2' | '3x3';
 
 export const FACE_NAMES: readonly FaceName[] = ['U', 'R', 'F', 'D', 'L', 'B'];
 
@@ -163,6 +164,8 @@ export class CubieMesh extends THREE.Group {
 export class CubeModel extends THREE.Group {
   readonly cubies: readonly CubieMesh[];
   readonly core: THREE.Mesh;
+  puzzleSize: PuzzleSize = '3x3';
+  gridScale = 1;
   private readonly byId = new Map<number, CubieMesh>();
   private readonly assets: SharedAssets;
 
@@ -195,6 +198,15 @@ export class CubeModel extends THREE.Group {
       }
     }
     this.cubies = list;
+  }
+
+  setPuzzleSize(size: PuzzleSize): void {
+    this.puzzleSize = size;
+    this.gridScale = size === '2x2' ? 0.5 : 1;
+    this.core.scale.setScalar(size === '2x2' ? 0.25 : 1);
+    for (const cubie of this.cubies) {
+      cubie.visible = size === '3x3' || cubie.stickers.size === 3;
+    }
   }
 
   getCubie(id: number): CubieMesh {
